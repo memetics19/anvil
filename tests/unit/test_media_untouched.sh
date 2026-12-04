@@ -3,7 +3,8 @@
 # scripts/ (check_tree), run on the real tree (must pass) and on fixtures that each add one
 # violation (each must fail, with the expected rule):
 #   media-path   the media path appears only as bind-mount sources in the ARR and Pinchflat
-#                compose templates, as the protected path in compose_project's defaults, and as plain
+#                compose templates, as read-only bind-mount sources in the Jellyfin compose
+#                template, as the protected path in compose_project's defaults, and as plain
 #                list entries (the read-only NFS exports) in nfs_media's defaults, and as
 #                share entries ({name, path}, read-only SMB) in smb_media's defaults
 #   home-dir     the VM user's home directory (the media library's parent) appears, and
@@ -22,6 +23,7 @@ home="/home/""ubuntu"
 media="$home/media"
 template="ansible/roles/arr_stack/templates/docker-compose.yaml.j2"
 pinchflat_template="ansible/roles/pinchflat/templates/docker-compose.yaml.j2"
+jellyfin_template="ansible/roles/jellyfin/templates/docker-compose.yaml.j2"
 protected="ansible/roles/compose_project/defaults/main.yml"
 nfs_defaults="ansible/roles/nfs_media/defaults/main.yml"
 smb_defaults="ansible/roles/smb_media/defaults/main.yml"
@@ -86,6 +88,10 @@ check_tree() {
       "$root/$template" | "$root/$pinchflat_template")
         hits=$(grep -nF -- "$media" "$f" | grep -vE "^[0-9]+:      - ${media}(/[A-Za-z0-9._-]+)*:/[^:]+$")
         [ -z "$hits" ] || { echo "FAIL media-path: ${f#"$root"/}, not a bind-mount source: $hits"; rc=1; } ;;
+      "$root/$jellyfin_template")
+        # Read-only media bind mounts only (Jellyfin never writes the library).
+        hits=$(grep -nF -- "$media" "$f" | grep -vE "^[0-9]+:      - ${media}(/[A-Za-z0-9._-]+)*:/[^:]+:ro$")
+        [ -z "$hits" ] || { echo "FAIL media-path: $jellyfin_template, not a read-only bind-mount source: $hits"; rc=1; } ;;
       "$root/$protected")
         hits=$(grep -nF -- "$media" "$f" | grep -vE "^[0-9]+:  - ${media}$")
         [ -z "$hits" ] || { echo "FAIL media-path: $protected, not the protected-path entry: $hits"; rc=1; } ;;
@@ -190,6 +196,7 @@ case_ media-nfs-variable media-path "$nfs_defaults" "nfs_media_scratch: $media/t
 case_ media-nfs-whole media-path "$nfs_defaults" "  - $media"
 case_ media-smb-variable media-path "$smb_defaults" "smb_media_scratch: $media/tmp"
 case_ media-smb-whole media-path "$smb_defaults" "  - {name: All, path: $media}"
+case_ media-jellyfin-rw media-path "$jellyfin_template" "      - $media/downloads:/media/downloads"
 case_ home-var-elsewhere home-dir ansible/roles/zz_fixture/defaults/main.yml "zz_dir: $home"
 case_ arr-dir-elsewhere home-dir "$x" "- name: x
   ansible.builtin.debug:
