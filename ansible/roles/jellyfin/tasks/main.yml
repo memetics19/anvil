@@ -1,0 +1,57 @@
+# Jellyfin on ragnarok, its own compose project. No secrets: the admin account is created in
+# the first-run wizard in the browser. The media is mounted read only; the library is world
+# readable, so Jellyfin's own uid reads it without owning it.
+
+- name: Jellyfin group on the host
+  ansible.builtin.group:
+    name: jellyfin
+    gid: "{{ jellyfin_uid }}"
+    system: true
+
+- name: Jellyfin user on the host (no login, no home)
+  ansible.builtin.user:
+    name: jellyfin
+    uid: "{{ jellyfin_uid }}"
+    group: jellyfin
+    system: true
+    create_home: false
+    home: /nonexistent
+    shell: /usr/sbin/nologin
+
+- name: Project directory
+  ansible.builtin.file:
+    path: "{{ jellyfin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: State directories (Jellyfin's uid)
+  ansible.builtin.file:
+    path: "{{ jellyfin_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ jellyfin_uid }}"
+    group: "{{ jellyfin_uid }}"
+    mode: "0750"
+  loop:
+    - config
+    - cache
+
+- name: Jellyfin compose project
+  ansible.builtin.include_role:
+    name: compose_project
+  vars:
+    compose_project_dir: "{{ jellyfin_dir }}"
+    compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yaml.j2') }}"
+    # The file holds the VM's NetBird address: keep it out of --diff output.
+    compose_project_diff: false
+
+- name: Jellyfin answers on its NetBird address
+  ansible.builtin.uri:
+    url: "http://{{ jellyfin_bind_ip }}:{{ jellyfin_port }}/health"
+    status_code: 200
+  register: jellyfin_health
+  retries: 20
+  delay: 3
+  until: jellyfin_health.status == 200
+  when: not ansible_check_mode
