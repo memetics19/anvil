@@ -3,21 +3,21 @@
 # library. Its state lives on the root disk (the media disk is nearly full). The media is
 # mounted read only (the library is only ever read), so Jellyfin can never write to it.
 #
-# Published on ragnarok's NetBird address only, so it answers over the VPN and never on the
-# lab or home LAN. Over HTTP it is latency tolerant, unlike NFS, so it plays smoothly from a
-# remote network. No port guard entry is needed, because the lab address is never bound.
+# Published on ragnarok's lab address and fronted by the gateway as jellyfin.<domain> (its own
+# login, single sign-on and Anubis exempt, because media clients cannot pass either). The port
+# guard keeps 8096 to the gateway only. Over HTTP it is latency tolerant, unlike NFS, so it
+# plays smoothly from a remote network through the Cloudflare tunnel.
 jellyfin_dir: /opt/jellyfin
 # Upstream tag "latest". The digest pins the build (2026-12-04).
 jellyfin_image: jellyfin/jellyfin:latest@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
-# Jellyfin runs as its own host user (uid/gid 10002, created by the role), not root and not
+# Jellyfin runs as its own host user (uid/gid 10003, created by the role), not root and not
 # the media owner. The library is world readable (0755), so this uid can read it, and the
 # read only mount means it can never write there.
-jellyfin_uid: 10002
+jellyfin_uid: 10003
 jellyfin_port: 8096
-# Published on ragnarok's NetBird interface address only (VPN reachable, LAN not). Read from
-# the live interface, so no address is stored in the repo. NetBird must be up for the
-# container to bind; if the VPN is down the player is unreachable anyway.
-jellyfin_bind_ip: "{{ ansible_wt0.ipv4.address }}"
+# Published on the VM's lab address, so the gateway reaches it. The port guard keeps 8096 to
+# the gateway only (role port_guard, inventory host_vars/ragnarok.yml).
+jellyfin_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"
 jellyfin_tz: Asia/Kolkata
 # Transcoding can use memory; cap it (swap included) so Jellyfin never pushes the VM into swap.
 jellyfin_mem_limit: 3g

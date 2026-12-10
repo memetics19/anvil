@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     user: "{{ jellyfin_uid }}:{{ jellyfin_uid }}"
     ports:
-      # NetBird address only: reachable over the VPN, never on the lab or home LAN.
+      # The VM's lab address; the port guard keeps this to the gateway only.
       - "{{ jellyfin_bind_ip }}:{{ jellyfin_port }}:8096"
     environment:
       TZ: "{{ jellyfin_tz }}"
