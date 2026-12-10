@@ -1,0 +1,24 @@
+# Managed by anvil (ansible/roles/jellyfin); changes here are overwritten on the next run.
+services:
+  jellyfin:
+    image: {{ jellyfin_image }}
+    container_name: jellyfin
+    restart: unless-stopped
+    user: "{{ jellyfin_uid }}:{{ jellyfin_uid }}"
+    ports:
+      # NetBird address only: reachable over the VPN, never on the lab or home LAN.
+      - "{{ jellyfin_bind_ip }}:{{ jellyfin_port }}:8096"
+    environment:
+      TZ: "{{ jellyfin_tz }}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      # The media library, read only. Jellyfin only ever reads it.
+      - /home/ubuntu/media/movies:/media/movies:ro
+      - /home/ubuntu/media/tv:/media/tv:ro
+    mem_limit: {{ jellyfin_mem_limit }}
+    memswap_limit: {{ jellyfin_mem_limit }}
