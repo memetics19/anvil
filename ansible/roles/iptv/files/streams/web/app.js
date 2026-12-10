@@ -278,6 +278,10 @@
         enableWorker: false,
         lazyLoad: false,
         autoCleanupSourceBuffer: true,
+        // Do not pad audio gaps with silence. The helper delivers gappy segments, and the
+        // default (true) inserts silent frames on every gap, which pushes audio ahead of
+        // video and desyncs progressively (seen on Zee Kannada). false keeps A/V aligned.
+        fixAudioTimestampGap: false,
         liveBufferLatencyChasing: true,
         // The helper delivers whole 4 s HLS segments with gaps of up to about 7 s: keep three
         // segments in reserve so a late one does not stall playback.
