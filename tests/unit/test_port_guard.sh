@@ -23,6 +23,7 @@ cat >"$tmp/play.yml" <<PLAY
   vars:
     inventory_hostname: ragnarok
     site:
+      pve: {ip: 192.0.2.10}
       hosts:
         ragnarok: {ip: 192.0.2.119}
         apps: {ip: 192.0.2.121}
@@ -38,7 +39,7 @@ if ansible-playbook -i localhost, -c local "$tmp/play.yml" >"$tmp/log" 2>&1; the
 g=$tmp/guard.nft
 check "replies pass first" "grep -qx $'\t\tct state established,related accept' '$g'"
 check "the VM's own containers pass" "grep -qx $'\t\tiifname \"docker0\" accept' '$g' && grep -qx $'\t\tiifname \"br-\*\" accept' '$g'"
-check "only the gateway and Pulse pass from outside" "grep -qx $'\t\tip saddr { 192.0.2.121, 192.0.2.115 } accept' '$g'"
+check "the gateway, Pulse and pve pass from outside" "grep -qx $'\t\tip saddr { 192.0.2.121, 192.0.2.115, 192.0.2.10/32 } accept' '$g'"
 check "the ARR and Pinchflat web ports on the VM's address are dropped for everyone else, not the torrent port" \
   "grep -qx $'\t\tmeta l4proto tcp ct original ip daddr 192.0.2.119 ct original proto-dst { 8989, 7878, 9696, 9117, 8080, 6767, 8945 } counter drop' '$g' && ! grep -q 6881 '$g'"
 check "the table replaces itself in one load" "grep -qx 'delete table inet anvil_port_guard' '$g'"
