@@ -69,6 +69,17 @@ scrape_configs:
         labels: {host: apps}
 
 {% endif %}
+{% if monitoring_jellyfin_target | length > 0 %}
+  # Jellyfin (role jellyfin, EnableMetrics) on ragnarok: its built-in .NET endpoint. Request
+  # rate and errors, latency, data served, memory and GC. Labelled host ragnarok, so a down VM
+  # (HostDown) holds back its alerts.
+  - job_name: jellyfin
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["{{ monitoring_jellyfin_target }}"]
+        labels: {host: ragnarok}
+
+{% endif %}
 {% if monitoring_homeassistant_target | length > 0 and monitoring_homeassistant_token | length > 0 %}
   # Home Assistant (role homeassistant) on the assistant VM: entities, states, sensors,
   # automations. Reads /api/prometheus with a long-lived token (Vault). Labelled host assistant,

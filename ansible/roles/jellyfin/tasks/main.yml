@@ -43,10 +43,10 @@
   vars:
     compose_project_dir: "{{ jellyfin_dir }}"
     compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yaml.j2') }}"
-    # The file holds the VM's NetBird address: keep it out of --diff output.
+    # The file holds the VM's lab address: keep it out of --diff output.
     compose_project_diff: false
 
-- name: Jellyfin answers on its NetBird address
+- name: Jellyfin answers on its lab address
   ansible.builtin.uri:
     url: "http://{{ jellyfin_bind_ip }}:{{ jellyfin_port }}/health"
     status_code: 200
@@ -55,3 +55,13 @@
   delay: 3
   until: jellyfin_health.status == 200
   when: not ansible_check_mode
+
+# Jellyfin owns system.xml and writes it itself, so the role flips the metrics endpoint on in
+# place once the server is up (the file exists by then) and restarts once if it changed.
+- name: Prometheus metrics endpoint
+  ansible.builtin.replace:
+    path: "{{ jellyfin_dir }}/config/config/system.xml"
+    regexp: "<EnableMetrics>(?:true|false)</EnableMetrics>"
+    replace: "<EnableMetrics>{{ 'true' if jellyfin_enable_metrics | bool else 'false' }}</EnableMetrics>"
+  when: not ansible_check_mode
+  notify: Restart jellyfin

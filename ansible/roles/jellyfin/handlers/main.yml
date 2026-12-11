@@ -1,0 +1,8 @@
+# Jellyfin reads system.xml only at start, so a change to the metrics setting restarts it. The
+# play sets force_handlers, so a failed task later in the run does not drop a pending restart.
+- name: Restart jellyfin
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, jellyfin, --file, "{{ jellyfin_dir }}/docker-compose.yaml", restart, jellyfin]
+    chdir: "{{ jellyfin_dir }}"
+  changed_when: true
+  when: not ansible_check_mode

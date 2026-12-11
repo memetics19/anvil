@@ -21,3 +21,7 @@ jellyfin_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"
 jellyfin_tz: Asia/Kolkata
 # Transcoding can use memory; cap it (swap included) so Jellyfin never pushes the VM into swap.
 jellyfin_mem_limit: 3g
+# Turn on Jellyfin's built-in Prometheus endpoint (/metrics on its own port) so monitoring can
+# scrape it (job jellyfin, dashboards/jellyfin.jsonnet). It carries no media library data, only
+# .NET and HTTP operational metrics.
+jellyfin_enable_metrics: true

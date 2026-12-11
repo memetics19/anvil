@@ -122,6 +122,10 @@ monitoring_frigate_target: "{{ (site.hosts.frigate.ip ~ ':' ~ monitoring_frigate
 # without an apps host.
 monitoring_pihole_port: 9617
 monitoring_pihole_target: "{{ (site.hosts.apps.ip ~ ':' ~ monitoring_pihole_port) if site.hosts.apps.ip is defined else '' }}"
+# Jellyfin's built-in .NET metrics on its own port (role jellyfin, EnableMetrics). The scraper
+# reaches it through the port guard (monitoring is an admin source).
+monitoring_jellyfin_port: 8096
+monitoring_jellyfin_target: "{{ (site.hosts.ragnarok.ip ~ ':' ~ monitoring_jellyfin_port) if site.hosts.ragnarok.ip is defined else '' }}"
 
 # Home Assistant metrics (role homeassistant, assistant VM): scraped from /api/prometheus with a
 # long-lived token in Vault (kv homelab/assistant/homeassistant, key prometheus_token). No token
