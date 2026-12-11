@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.37.0](https://github.com/memetics19/anvil/compare/v0.36.0...v0.37.0) (2026-12-11)
+
+
+### Features
+
+* **jellyfin:** front via the gateway (internal DNS, homepage), port-guarded ([#278](https://github.com/memetics19/anvil/issues/278)) ([964dede](https://github.com/memetics19/anvil/commit/964dede00d7cfc99a3ecfe948d97bc9fdd729f2e))
+* **jellyfin:** media server on ragnarok, VPN-only ([#274](https://github.com/memetics19/anvil/issues/274)) ([1edf73a](https://github.com/memetics19/anvil/commit/1edf73af5a233c6845419195ddd1aa79cdb8b70b))
+
+
+### Bug Fixes
+
+* **caddy:** exempt Vaultwarden (pass) from Anubis so Bitwarden clients work ([#272](https://github.com/memetics19/anvil/issues/272)) ([47019ce](https://github.com/memetics19/anvil/commit/47019ce736ed3df5e877e14cc0f9c313da801dd8))
+* **iptv:** stop mpegts.js padding audio gaps (A/V desync) ([#275](https://github.com/memetics19/anvil/issues/275)) ([5bc8e17](https://github.com/memetics19/anvil/commit/5bc8e178c6cf7df71663835d4b833450a70d6a9c))
+* **port_guard:** let anvil media reach ragnarok's arr ports over the VPN ([#277](https://github.com/memetics19/anvil/issues/277)) ([1d3f9e9](https://github.com/memetics19/anvil/commit/1d3f9e9f9bcc08be134de6fb153c9b2bd472231d))
+
 ## [0.36.0](https://github.com/memetics19/anvil/compare/v0.35.0...v0.36.0) (2026-11-26)
 
 
