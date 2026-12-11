@@ -21,7 +21,11 @@ jellyfin_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"
 jellyfin_tz: Asia/Kolkata
 # Transcoding can use memory; cap it (swap included) so Jellyfin never pushes the VM into swap.
 jellyfin_mem_limit: 3g
-# Turn on Jellyfin's built-in Prometheus endpoint (/metrics on its own port) so monitoring can
-# scrape it (job jellyfin, dashboards/jellyfin.jsonnet). It carries no media library data, only
-# .NET and HTTP operational metrics.
-jellyfin_enable_metrics: true
+# Media metrics exporter (files/exporter.py): library counts, users, sessions and active streams
+# from the Jellyfin API. A standard-library script in a Python image on the same compose network,
+# published on the VM's lab address and scraped by monitoring (job jellyfin,
+# dashboards/jellyfin.jsonnet). The API key is read from Vault at run time, never stored here.
+jellyfin_exporter_port: 9105
+jellyfin_exporter_image: python:3.12-slim
+jellyfin_vault_mount: kv
+jellyfin_vault_path: "homelab/{{ inventory_hostname }}/jellyfin"

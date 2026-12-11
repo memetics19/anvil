@@ -1,49 +1,63 @@
-// Jellyfin: the media server on ragnarok, from its built-in Prometheus endpoint (job
-// jellyfin, role jellyfin with EnableMetrics). Operational health: up, request rate and
-// errors, latency, active requests, data served, memory, GC and the busiest endpoints.
-// Media stats (library counts, sessions) are not in the built-in metrics. Built to
+// Jellyfin: the media server on ragnarok, from its media exporter (job jellyfin, role jellyfin
+// files/exporter.py over the Jellyfin API). Library size, users, who is watching what, and how
+// streams are being played (direct or transcode). Built to
 // ansible/roles/monitoring/files/dashboards/jellyfin.json.
 local a = import 'lib/anvil.libsonnet';
 local g = a.g;
+local tb = g.panel.table;
 
 local J = '{job="jellyfin"}';
 local onoff(on, off) = g.panel.stat.standardOptions.withMappings([
   { type: 'value', options: { '0': { text: off }, '1': { text: on } } },
 ]);
+local item(kind) = 'max(jellyfin_library_items{job="jellyfin",kind="%s"})' % kind;
+
+// Now playing: one row per active stream, the useful labels only.
+local col(expr) = a.q(expr, '') + g.query.prometheus.withInstant(true) + g.query.prometheus.withFormat('table') + { refId: 'A' };
+local nowplaying =
+  tb.new('Now playing')
+  + tb.queryOptions.withDatasource('prometheus', a.ds.metrics)
+  + tb.queryOptions.withTargets([col('jellyfin_now_playing%s' % J)])
+  + tb.queryOptions.withTransformations([
+    { id: 'organize', options: {
+      excludeByName: { Time: true, Value: true, __name__: true, job: true, host: true, instance: true },
+      indexByName: { user: 0, title: 1, client: 2, device: 3, method: 4 },
+      renameByName: { user: 'User', title: 'Title', client: 'Client', device: 'Device', method: 'Method' },
+    } },
+  ])
+  + { gridPos: { h: 7 } };
 
 a.dashboard('anvil-jellyfin', 'Jellyfin',
-            'The media server on ragnarok, from its built-in Prometheus endpoint: up, request rate and errors, latency, active requests, data served, memory and GC. Managed by anvil: change dashboards/jellyfin.jsonnet.',
+            'The media server on ragnarok, from its media exporter: library size, users, who is watching what, and direct play versus transcode. Managed by anvil: change dashboards/jellyfin.jsonnet.',
             ['jellyfin', 'media'])
 + g.dashboard.withPanels(a.rows([
   [
-    a.stat('Jellyfin', [a.q('max(up%s)' % J, 'Up')], 'none', [['red', null], ['green', 1]]) + onoff('Up', 'Down') + { gridPos: { h: 5 } },
-    a.stat('Requests in progress', [a.q('sum(http_requests_in_progress%s)' % J, 'In progress')], 'short') + { gridPos: { h: 5 } },
-    a.stat('Requests per second', [a.q('sum(rate(http_requests_received_total%s[5m]))' % J, 'req/s')], 'reqps') + { gridPos: { h: 5 } },
-    a.stat('Server errors per second', [a.q('sum(rate(http_requests_received_total{job="jellyfin",code=~"5.."}[5m]))', 'err/s')], 'reqps', [['green', null], ['red', 0.1]]) + { gridPos: { h: 5 } },
-    a.stat('Managed memory', [a.q('dotnet_total_memory_bytes%s' % J, 'Memory')], 'bytes') + { gridPos: { h: 5 } },
-    a.stat('Data served per second', [a.q('rate(dotnet_sockets_bytes_sent_total%s[5m])' % J, 'Out')], 'Bps') + { gridPos: { h: 5 } },
+    a.stat('Jellyfin', [a.q('max(jellyfin_up%s)' % J, 'API')], 'none', [['red', null], ['green', 1]]) + onoff('Up', 'Down') + { gridPos: { h: 5 } },
+    a.stat('Movies', [a.q(item('movies'), 'Movies')], 'short') + { gridPos: { h: 5 } },
+    a.stat('Series', [a.q(item('series'), 'Series')], 'short') + { gridPos: { h: 5 } },
+    a.stat('Episodes', [a.q(item('episodes'), 'Episodes')], 'short') + { gridPos: { h: 5 } },
+    a.stat('Users', [a.q('max(jellyfin_users_total%s)' % J, 'Users')], 'short') + { gridPos: { h: 5 } },
+    a.stat('Active streams', [a.q('max(jellyfin_streams_active%s)' % J, 'Streams')], 'short', [['green', null], ['yellow', 2], ['red', 4]]) + { gridPos: { h: 5 } },
   ],
   [
-    a.ts('Requests per second by status', [a.q('sum by (code) (rate(http_requests_received_total%s[5m]))' % J, '{{code}}')], 'reqps', 0),
-    a.ts('Request latency', [
-      a.q('histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket%s[5m])))' % J, 'p50'),
-      a.q('histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket%s[5m])))' % J, 'p95'),
-      a.q('histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket%s[5m])))' % J, 'p99'),
-    ], 's', 0),
+    nowplaying,
   ],
   [
-    a.ts('Network throughput', [
-      a.q('rate(dotnet_sockets_bytes_sent_total%s[5m])' % J, 'Sent'),
-      a.q('rate(dotnet_sockets_bytes_received_total%s[5m])' % J, 'Received'),
-    ], 'Bps', 0),
-    a.ts('Active requests by endpoint', [a.q('sum by (endpoint) (http_requests_in_progress%s) > 0' % J, '{{endpoint}}')], 'short', 0),
+    a.ts('Active streams', [
+      a.q('jellyfin_streams_active%s' % J, 'Playing'),
+      a.q('jellyfin_sessions_total%s' % J, 'Connected sessions'),
+    ], 'short', 0),
+    a.ts('Streams by play method', [a.q('jellyfin_streams_by_method%s' % J, '{{method}}')], 'short', 0),
   ],
   [
-    a.ts('Managed memory', [a.q('dotnet_total_memory_bytes%s' % J, 'Total')], 'bytes', 0),
-    a.ts('GC collections per second by generation', [a.q('sum by (gc_generation) (rate(dotnet_gc_collection_count_total%s[5m]))' % J, 'gen {{gc_generation}}')], 'short', 0),
-  ],
-  [
-    a.ts('Busiest endpoints', [a.q('topk(10, sum by (endpoint) (rate(http_requests_received_total%s[5m])))' % J, '{{endpoint}}')], 'reqps', 0),
-    a.ts('Thread pool queue length', [a.q('rate(dotnet_threadpool_queue_length_sum%s[5m]) / rate(dotnet_threadpool_queue_length_count%s[5m])' % [J, J], 'Queue')], 'short', 0),
+    a.ts('Library size', [
+      a.q(item('movies'), 'Movies'),
+      a.q(item('series'), 'Series'),
+      a.q(item('episodes'), 'Episodes'),
+    ], 'short', 0),
+    a.ts('Music', [
+      a.q(item('albums'), 'Albums'),
+      a.q(item('songs'), 'Songs'),
+    ], 'short', 0),
   ],
 ]))

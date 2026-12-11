@@ -37,13 +37,34 @@
     - config
     - cache
 
+# The media exporter reads the Jellyfin API with a key kept in Vault (generated once in
+# Jellyfin's dashboard). Read before the compose file is rendered, since the file carries it.
+- name: Jellyfin API key from Vault
+  ansible.builtin.set_fact:
+    jellyfin_api_key: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get', jellyfin_vault_path,
+                engine_mount_point=jellyfin_vault_mount,
+                url=lookup('env', 'VAULT_ADDR'),
+                token=lookup('env', 'VAULT_TOKEN'),
+                ca_cert=lookup('env', 'VAULT_CACERT')).secret.api_key }}
+  no_log: true
+
+- name: Media exporter script
+  ansible.builtin.copy:
+    src: exporter.py
+    dest: "{{ jellyfin_dir }}/exporter.py"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart jellyfin exporter
+
 - name: Jellyfin compose project
   ansible.builtin.include_role:
     name: compose_project
   vars:
     compose_project_dir: "{{ jellyfin_dir }}"
     compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yaml.j2') }}"
-    # The file holds the VM's lab address: keep it out of --diff output.
+    # The file holds the VM's lab address and the exporter's API key: keep it out of --diff.
     compose_project_diff: false
 
 - name: Jellyfin answers on its lab address
@@ -56,12 +77,12 @@
   until: jellyfin_health.status == 200
   when: not ansible_check_mode
 
-# Jellyfin owns system.xml and writes it itself, so the role flips the metrics endpoint on in
-# place once the server is up (the file exists by then) and restarts once if it changed.
-- name: Prometheus metrics endpoint
-  ansible.builtin.replace:
-    path: "{{ jellyfin_dir }}/config/config/system.xml"
-    regexp: "<EnableMetrics>(?:true|false)</EnableMetrics>"
-    replace: "<EnableMetrics>{{ 'true' if jellyfin_enable_metrics | bool else 'false' }}</EnableMetrics>"
+- name: The media exporter answers
+  ansible.builtin.uri:
+    url: "http://{{ jellyfin_bind_ip }}:{{ jellyfin_exporter_port }}/metrics"
+    status_code: 200
+  register: jellyfin_exporter_health
+  retries: 10
+  delay: 3
+  until: jellyfin_exporter_health.status == 200
   when: not ansible_check_mode
-  notify: Restart jellyfin

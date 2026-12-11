@@ -70,9 +70,9 @@ scrape_configs:
 
 {% endif %}
 {% if monitoring_jellyfin_target | length > 0 %}
-  # Jellyfin (role jellyfin, EnableMetrics) on ragnarok: its built-in .NET endpoint. Request
-  # rate and errors, latency, data served, memory and GC. Labelled host ragnarok, so a down VM
-  # (HostDown) holds back its alerts.
+  # Jellyfin media exporter (role jellyfin, files/exporter.py) on ragnarok: library counts,
+  # users, sessions and active streams. Labelled host ragnarok, so a down VM (HostDown) holds
+  # back its alerts.
   - job_name: jellyfin
     metrics_path: /metrics
     static_configs:
