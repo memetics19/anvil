@@ -20,8 +20,10 @@ COUNTS = {"movies": "MovieCount", "series": "SeriesCount", "episodes": "EpisodeC
 
 
 def _get(path):
-    req = urllib.request.Request(URL + path, headers={"X-Emby-Token": KEY,
-                                                      "Accept": "application/json"})
+    # Jellyfin accepts the API key only as an Authorization header in this form.
+    req = urllib.request.Request(URL + path, headers={
+        "Authorization": 'MediaBrowser Token="%s"' % KEY,
+        "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return json.loads(r.read().decode("utf-8"))
 
