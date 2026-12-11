@@ -1,0 +1,9 @@
+# The exporter script is mounted into the container, so a change to it needs a restart to take
+# effect (compose does not recreate the service for a bind-mount change). The play sets
+# force_handlers, so a failed task later in the run does not drop a pending restart.
+- name: Restart jellyfin exporter
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, jellyfin, --file, "{{ jellyfin_dir }}/docker-compose.yaml", restart, jellyfin-exporter]
+    chdir: "{{ jellyfin_dir }}"
+  changed_when: true
+  when: not ansible_check_mode

@@ -97,7 +97,8 @@ caddy_sso_route: auth
 #   pulse         its API is called with a key (role pulse_agent registers VMs through it)
 #   ntfy, gotify  phone apps use tokens, not a browser login
 #   tv            the TV app on the Fire TV has no browser login
-caddy_sso_exempt: [auth, pass, vault, pulse, ntfy, gotify, tv]
+#   jellyfin      its apps and cast clients cannot pass single sign-on; it has its own login
+caddy_sso_exempt: [auth, pass, vault, pulse, ntfy, gotify, tv, jellyfin]
 
 # Paths that skip single sign-on, by route name (an entry's own sso_open_paths wins).
 #   dispatcharr   what IPTV players fetch: playlists and guides (output, the XC API),
@@ -132,8 +133,8 @@ caddy_anubis_enabled: true
 # browser-based), and the clients and the web vault both log in through /identity, which would
 # have to be exempt anyway, so Anubis cannot protect the login and only breaks the apps. The
 # real protection is the master password + Argon2 KDF + TOTP + signups-off + Cloudflare + the
-# enclave firewall.
-caddy_anubis_exempt: [auth, vault, tv, dispatcharr, pass]
+# enclave firewall. jellyfin is exempt too: its apps and cast clients cannot pass the challenge.
+caddy_anubis_exempt: [auth, vault, tv, dispatcharr, pass, jellyfin]
 caddy_anubis_image: ghcr.io/techarohq/anubis:v1.28.2@sha256:5fcbce70ee6168be5b226d19bec90111d0acd0daf13028fa06b044cf3ebbbd5f
 caddy_anubis_upstream: http://anubis:8923
 caddy_anubis_backend_port: 8090

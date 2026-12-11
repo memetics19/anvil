@@ -1,8 +1,10 @@
 # The ARR apps' web ports (Sonarr, Radarr, Prowlarr, Jackett, qBittorrent, Bazarr) and
 # Pinchflat's: their own logins are off because the gateway's single sign-on stands in front of
 # them, so only the gateway, Pulse and this VM's containers may reach them (role port_guard).
-# qBittorrent's torrent port stays open.
-port_guard_ports: [8989, 7878, 9696, 9117, 8080, 6767, 8945]
+# qBittorrent's torrent port stays open. Jellyfin (8096) is also kept to the gateway, but it
+# keeps its own login (media clients cannot pass single sign-on); the gateway fronts it as
+# jellyfin.<domain> and the Cloudflare tunnel serves it publicly behind that login.
+port_guard_ports: [8989, 7878, 9696, 9117, 8080, 6767, 8945, 8096]
 # Their own logins are off: single sign-on on the gateway is the login (role arr_stack).
 arr_stack_app_logins: false
 # The operator's own devices reach the arr apps' API directly (anvil media, which an API key

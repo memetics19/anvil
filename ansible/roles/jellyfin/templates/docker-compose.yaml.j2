@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     user: "{{ jellyfin_uid }}:{{ jellyfin_uid }}"
     ports:
-      # NetBird address only: reachable over the VPN, never on the lab or home LAN.
+      # The VM's lab address; the port guard keeps this to the gateway only.
       - "{{ jellyfin_bind_ip }}:{{ jellyfin_port }}:8096"
     environment:
       TZ: "{{ jellyfin_tz }}"
@@ -22,3 +22,31 @@ services:
       - /home/ubuntu/media/tv:/media/tv:ro
     mem_limit: {{ jellyfin_mem_limit }}
     memswap_limit: {{ jellyfin_mem_limit }}
+
+  # Media metrics exporter (files/exporter.py): reads the Jellyfin API on the compose network
+  # and serves /metrics on the VM's lab address for monitoring. Standard library only.
+  jellyfin-exporter:
+    image: {{ jellyfin_exporter_image }}
+    container_name: jellyfin-exporter
+    restart: unless-stopped
+    command: ["python3", "-u", "/app/exporter.py"]
+    environment:
+      JELLYFIN_URL: "http://jellyfin:{{ jellyfin_port }}"
+      JELLYFIN_API_KEY: "{{ jellyfin_api_key }}"
+      EXPORTER_PORT: "{{ jellyfin_exporter_port }}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    ports:
+      - "{{ jellyfin_bind_ip }}:{{ jellyfin_exporter_port }}:{{ jellyfin_exporter_port }}"
+    volumes:
+      - ./exporter.py:/app/exporter.py:ro
+    depends_on:
+      - jellyfin
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=8m
+    mem_limit: 128m
+    memswap_limit: 128m
