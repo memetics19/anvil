@@ -26,6 +26,6 @@ jellyfin_mem_limit: 3g
 # published on the VM's lab address and scraped by monitoring (job jellyfin,
 # dashboards/jellyfin.jsonnet). The API key is read from Vault at run time, never stored here.
 jellyfin_exporter_port: 9105
-jellyfin_exporter_image: python:3.12-slim
+jellyfin_exporter_image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 jellyfin_vault_mount: kv
 jellyfin_vault_path: "homelab/{{ inventory_hostname }}/jellyfin"
