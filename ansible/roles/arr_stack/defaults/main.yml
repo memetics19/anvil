@@ -9,12 +9,12 @@ arr_stack_dir: /home/ubuntu
 # new by surprise. Bump them on purpose: the nightly Trivy scan (security.yml) says when a
 # pinned image has known CVEs. These are the versions that ran on 2026-11-04.
 arr_stack_qbittorrent_image: lscr.io/linuxserver/qbittorrent:5.1.4-r1-ls432@sha256:a68c4cfb7b07c39cf3f13e7f1d23d333c1e4a60304d37bc1eec7af3eacfe12d5
-arr_stack_prowlarr_image: lscr.io/linuxserver/prowlarr:2.7.0.5723-ls166@sha256:04be30163fbaf48d6aeee7b5893c9f6614ffbad6d853971df0d6dcdf01c7f104
-arr_stack_jackett_image: lscr.io/linuxserver/jackett:v0.24.590-ls262@sha256:06eb91e8ecfa3aa2bdb323041257ac6360b6d20e5b68d66050bbbcb5be3c93e7
-arr_stack_flaresolverr_image: ghcr.io/flaresolverr/flaresolverr:v3.4.6@sha256:7962759d99d7e125e108e0f5e7f3cdbcd36161776d058d1d9b7153b92ef1af9e
-arr_stack_radarr_image: lscr.io/linuxserver/radarr:6.4.4.10685-ls324@sha256:084b3b2ab1d0ef930660727259546a241f2bdf67c9ed085d54bf1486a6887c9b
-arr_stack_sonarr_image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls1@sha256:48e36b608b461273b9dae857725cd0561a127f2c694b687318f6d0c5ce63e5c9
-arr_stack_bazarr_image: lscr.io/linuxserver/bazarr:v1.6.2-ls370@sha256:9a625883f054e722795affe5e3ca71057e6ed817ecdf99f4a99624346fcc509c
+arr_stack_prowlarr_image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls172@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+arr_stack_jackett_image: lscr.io/linuxserver/jackett:v0.25.136-ls63@sha256:d0254eaa8adca7a0bce6bde315d0d17e22d237188f3f15f33582711e2839bd83
+arr_stack_flaresolverr_image: ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+arr_stack_radarr_image: lscr.io/linuxserver/radarr:7.0.3.10918-ls330@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+arr_stack_sonarr_image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls8@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
+arr_stack_bazarr_image: lscr.io/linuxserver/bazarr:v1.6.2-ls376@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
 arr_stack_compose_file: "{{ arr_stack_dir }}/docker-compose.yaml"
 # linuxserver.io images run the apps as this uid/gid (the VM's first user).
 arr_stack_uid: 1000

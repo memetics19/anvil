@@ -3,10 +3,10 @@
 # the other hosts report to it (role wazuh_agent).
 wazuh_server_version: 4.14.9
 wazuh_server_dir: /opt/wazuh
-wazuh_server_manager_image: wazuh/wazuh-manager:4.14.9@sha256:9d07740f780024600101d759ddab9a4413bdcb3412ccb81dccc143b3cdc702a2
-wazuh_server_indexer_image: wazuh/wazuh-indexer:4.14.9@sha256:08a8d5a0f0416bdd97ca421b1b72fae97224c8fd99a143500b28b536ff6ac98c
-wazuh_server_dashboard_image: wazuh/wazuh-dashboard:4.14.9@sha256:8c003c6e08151d962e2ed541a6a1a86ac723f01b5d5678fc53dcbe544e739e7a
-wazuh_server_certs_image: wazuh/wazuh-certs-generator:0.0.4@sha256:369b4d58509aab074b188596870c81584f7120e653d9ef83c591f0f785dcf325
+wazuh_server_manager_image: wazuh/wazuh-manager:4.14.11@sha256:5294323d7623bc9e20a80f89332a9c8553e21e99fb31a69a91377fa2dec013d2
+wazuh_server_indexer_image: wazuh/wazuh-indexer:4.14.11@sha256:d7ebaad728e966403060912bc015a2618e152ac0459b66e8cc91db9ef06eeaea
+wazuh_server_dashboard_image: wazuh/wazuh-dashboard:4.14.11@sha256:af5d20412a212fe26cabce3e25325ed374d878c5a394524870709697d437d3b4
+wazuh_server_certs_image: wazuh/wazuh-certs-generator:0.0.5@sha256:1be9f9abfb6a37ac7bd3d6d707e1b43589c2b81b23c01a46992e93832795abf9
 # The user the indexer and dashboard images run as (wazuh-indexer, wazuh-dashboard). Their
 # password files belong to it.
 wazuh_server_container_uid: 1000

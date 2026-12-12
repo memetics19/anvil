@@ -28,9 +28,9 @@ caddy_xcaddy_version: v0.4.7
 caddy_x_net_version: v0.62.0
 caddy_go_jose_version: v4.1.6
 caddy_chi_version: v5.4.0
-caddy_builder_image: golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+caddy_builder_image: golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1
 caddy_go_version: go1.26.11
-caddy_base_image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+caddy_base_image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 caddy_dockerfile: "{{ lookup('ansible.builtin.template', 'Dockerfile.j2') }}"
 caddy_image: >-
   anvil/caddy:{{ caddy_version }}-cloudflare-{{ caddy_cloudflare_version | regex_replace('^v', '') }}-{{
@@ -135,7 +135,7 @@ caddy_anubis_enabled: true
 # real protection is the master password + Argon2 KDF + TOTP + signups-off + Cloudflare + the
 # enclave firewall. jellyfin is exempt too: its apps and cast clients cannot pass the challenge.
 caddy_anubis_exempt: [auth, vault, tv, dispatcharr, pass, jellyfin]
-caddy_anubis_image: ghcr.io/techarohq/anubis:v1.28.2@sha256:5fcbce70ee6168be5b226d19bec90111d0acd0daf13028fa06b044cf3ebbbd5f
+caddy_anubis_image: ghcr.io/techarohq/anubis:v1.29.0@sha256:cb7de96564da9b3f9de363af9f931ac7cb4cbc02243befc58387e31745b96e27
 caddy_anubis_upstream: http://anubis:8923
 caddy_anubis_backend_port: 8090
 caddy_anubis_mem_limit: 64m

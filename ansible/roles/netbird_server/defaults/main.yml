@@ -5,8 +5,8 @@
 # the Proxmox host forward TCP 443 to Caddy here (docs/setup.md, Self-hosted NetBird). The site key is optional: without it the role does nothing.
 netbird_server_dir: /opt/netbird-server
 # Pinned by tag and digest. A bump is a deliberate change of these lines.
-netbird_server_image: netbirdio/netbird-server:0.82.0@sha256:7b5b53b2dc8bc25639f791cf72d47cf86911894ff3f8a97cb79bab9be958109c
-netbird_server_dashboard_image: netbirdio/dashboard:v2.96.0@sha256:340b13c00b84349572a2acc5605e907cb09250a9e6461c757097eabdb8e02f2c
+netbird_server_image: netbirdio/netbird-server:0.85.0@sha256:6f387047683150c81cdff0800a1490faf8aa304ba014f1940515e0445baf346a
+netbird_server_dashboard_image: netbirdio/dashboard:v2.101.0@sha256:4ffc76afda0c0d8cf4de9cea50a293b4760e139d59c43f8a8080920eea307bd1
 # Role caddy's patched build, loaded by this role's tasks (caddy_image_resolved).
 netbird_server_caddy_image: "{{ caddy_image_resolved }}"
 # Memory caps (the VM has 3 GB for everything it runs).

@@ -5,8 +5,8 @@
 authentik_dir: /opt/authentik
 # Pinned by tag and digest (2026-10-29): the current stable release, and the Postgres major
 # its compose file documents (postgres:16-alpine).
-authentik_image: ghcr.io/goauthentik/server:2026.8.5@sha256:602227a86455d6772e3d16b7d852713c4f864f40df5df894abd1285bb53979a5
-authentik_postgres_image: postgres:16.15-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
+authentik_image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+authentik_postgres_image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
 authentik_port: 9000
 # Published on the VM's lab address only: the gateway proxies auth.<domain> to it.
 authentik_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"

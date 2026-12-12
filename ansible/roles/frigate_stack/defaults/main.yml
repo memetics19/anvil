@@ -62,7 +62,7 @@ frigate_stack_metrics_sources: >-
      + (site.admin_sources | default([])) + (site.admin_vpn_sources | default([])) }}
 frigate_stack_repo_scripts: "{{ playbook_dir }}/../../scripts"
 # Pinned by tag and digest. A bump is a deliberate change of these lines.
-frigate_stack_frigate_image: ghcr.io/blakeblackshear/frigate:0.17.2@sha256:d4351369984d4a9e2a49ac59736f6490856a7ea11f7790040746d21496967010
+frigate_stack_frigate_image: ghcr.io/blakeblackshear/frigate:0.18.4@sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b
 frigate_stack_notify_image: ghcr.io/0x2142/frigate-notify:v0.5.4@sha256:0cdf7e051c7223c62d389ab4c42dd334d3034f22671e2e51261445515605cabd
-frigate_stack_mosquitto_image: eclipse-mosquitto:2.0.22@sha256:09b62ff32c2e7b64d4b431b9a89236073289b68db273de2b089edeb9b0d92b5c
-frigate_stack_gotify_image: gotify/server:3.1.1@sha256:44fc5bbd1c0618878e33073d38c2c13126b48f245c3fe12236b1da48eb203b86
+frigate_stack_mosquitto_image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+frigate_stack_gotify_image: gotify/server:3.2.0@sha256:0d136716127ca81f2ffd451b9aaf98c3e9e335e50c0c16d5a49180b5a40468eb
