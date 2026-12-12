@@ -19,9 +19,11 @@ lint:
 	else echo "skip ansible-lint: no ansible/"; fi
 
 
+# --log-opts=HEAD scans the branch being built, not every local ref: without it gitleaks walks
+# all branches, so a PR fails on an unmerged branch's content (and "all PRs" fail at once).
 secrets-scan:
 	@set -eu -o pipefail; \
-	gitleaks git --no-banner --config .gitleaks.toml . ; \
+	gitleaks git --no-banner --config .gitleaks.toml --log-opts="HEAD" . ; \
 	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - 2>/dev/null | tar -xf - -C "$$tmp"; \
 	gitleaks dir --no-banner --config .gitleaks.toml "$$tmp"
