@@ -11,6 +11,8 @@
 - name: IPTV EPG compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ iptv_epg_dir }}"
     compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yaml.j2') }}"

@@ -157,6 +157,21 @@
   loop: [custom-alertmanager, custom-alertmanager.py]
   notify: Restart the Wazuh manager
 
+# The integration reads this next to itself and drops any alert naming one of these CVEs. They
+# have no fix out, so the alert would only repeat with nothing to do (wazuh_server_cve_allowlist).
+- name: The WazuhAlert CVE allowlist
+  ansible.builtin.copy:
+    content: |
+      # Managed by anvil (role wazuh_server). CVE ids that must not raise a WazuhAlert.
+      {% for cve in wazuh_server_cve_allowlist %}
+      {{ cve }}
+      {% endfor %}
+    dest: "{{ wazuh_server_dir }}/config/integrations/custom-alertmanager-allowlist"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the Wazuh manager
+
 # Rules for the hosts' Tetragon events (role tetragon). No secret in them.
 - name: Folder for anvil's rules
   ansible.builtin.file:
@@ -240,6 +255,8 @@
 - name: Wazuh compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ wazuh_server_dir }}"
     compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yml.j2') }}"

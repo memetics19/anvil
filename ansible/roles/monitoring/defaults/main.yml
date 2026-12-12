@@ -1,12 +1,12 @@
 # Metrics, dashboards and (next) alerts for the lab (docs/monitoring.md), on the monitoring
 # VM: VictoriaMetrics stores, vmagent scrapes, Grafana shows. One compose project.
 monitoring_dir: /opt/monitoring
-monitoring_victoriametrics_image: victoriametrics/victoria-metrics:v1.155.0@sha256:f60dc268b54ecf87f6e09d740c2b732838aa9193090cc741417c9f6386a130df
-monitoring_vmagent_image: victoriametrics/vmagent:v1.155.0@sha256:8e3c03905be15bba8312d4868e8ae6f9fc2fefee0a41d544472034249ca42bb4
-monitoring_grafana_image: grafana/grafana:13.2.5@sha256:9f7aa1e1e3246aade5792d35a738049f7f32f89cd51d1956cf426a4e86268a84
-monitoring_vmalert_image: victoriametrics/vmalert:v1.155.0@sha256:3256cba5ddaca5974eae6141105cec4ce37871f1c213f0a5c267ec0111bc68e1
-monitoring_alertmanager_image: prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
-monitoring_blackbox_image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+monitoring_victoriametrics_image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
+monitoring_vmagent_image: victoriametrics/vmagent:v1.158.0@sha256:3eeb7e7607687d926a2d70379575e0e087715a61a1d779c5e808ab7ca87c69d3
+monitoring_grafana_image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+monitoring_vmalert_image: victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1
+monitoring_alertmanager_image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+monitoring_blackbox_image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
 # Internet speed (jeanralphaviles/prometheus_speedtest v0.9.18, 2026-10-22): one full speed test
 # (speedtest.net servers) per scrape of /probe.
 monitoring_speedtest_image: jraviles/prometheus_speedtest:v0.9.18@sha256:baa8f8f8df4426e08d11ebe8f0f4d3ba87e8966000d6e4f70b5612de10cb18f5

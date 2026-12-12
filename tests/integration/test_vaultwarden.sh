@@ -183,7 +183,7 @@ VW_HOST=vaultwarden VW_EXTRA=$xv run "$encl"
 if [ "$?" -eq 0 ]; then ok "enclave: renders"; else bad_ "enclave: renders"; tail -20 "$tmp/log"; fi
 c="$out/docker-compose.yaml"
 check "enclave: published on the VM's address only" '[ "$(grep -A1 "^    ports:" "$c" | tail -1)" = "      - \"198.51.100.21:8080:8080/tcp\"" ] && [ "$(grep -c ":8080/tcp" "$c")" = 1 ]'
-check "enclave: image by tag, never pulled"   'grep -qx "    image: vaultwarden/server:1.37.4-alpine" "$c" && grep -qx "    pull_policy: never" "$c"'
+check "enclave: image by tag, never pulled"   'grep -qx "    image: vaultwarden/server:1.37.5-alpine" "$c" && grep -qx "    pull_policy: never" "$c"'
 check "enclave: Caddy proxies to the VM"      'grep -q "reverse_proxy http://198.51.100.21:8080" "$out/Caddyfile"'
 check "enclave: pass is public, not operator-gated" '! grep -q "@pass_denied" "$out/Caddyfile"'
 check "enclave: pass is served directly, not behind Anubis (Bitwarden clients need the API)" 'grep -qE "@pass host pass\." "$out/Caddyfile" && ! awk "/^\thandle @pass /,/^\t}/" "$out/Caddyfile" | grep -q "reverse_proxy http://anubis:8923"'

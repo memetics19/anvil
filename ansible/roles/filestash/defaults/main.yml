@@ -4,7 +4,7 @@
 # root disk (the media disk is nearly full).
 filestash_dir: /opt/filestash
 # Upstream publishes only "latest". The digest pins the build (2026-10-28).
-filestash_image: machines/filestash:latest@sha256:724b1c058ffd615e3305689dcc12e838f67dd5c02da6a949a1630248e712ab57
+filestash_image: machines/filestash:latest@sha256:eb8ec92d388dbf4aea93c40f2f0570e033d186635fe8ce24a14bedf68b8bea1c
 # Filestash runs as its own host user (uid/gid 10001, created by the role), not as the
 # image's uid 1000, which is the VM's first user (owner of the media library). Only that
 # user can read the state directory (S3 keys and the admin hash in config.json).

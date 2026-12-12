@@ -8,7 +8,7 @@
 # fills from its 0600 env file (values from Vault, homepage_secrets).
 homepage_dir: /opt/homepage
 # Pinned by tag and digest (2026-10-21).
-homepage_image: ghcr.io/gethomepage/homepage:v2.7.0@sha256:19c5c09184458a41b7b5915e71463a39f36cd33540f41bdbed008791b8182d5f
+homepage_image: ghcr.io/gethomepage/homepage:v2.10.0@sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f
 homepage_socket_proxy_image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
 
 # Homepage's uid/gid (it drops root at start, PUID/PGID) and so the group that may read its

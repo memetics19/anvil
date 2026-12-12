@@ -2,8 +2,8 @@
 # one compose project "pihole" in /opt/pihole on the apps VM.
 pihole_dir: /opt/pihole
 # Pinned by tag and digest (2026-11-02).
-pihole_image: pihole/pihole:2026.10.1@sha256:30f803ad5dd60ff96cc0a63008a2e9271af481c1b0399a182192b2e91152c1f9
-pihole_unbound_image: klutchell/unbound:1.26.1@sha256:9a3939ca33d6d3b42b81a70391bb8e43f0a08d2bd7a3fdffb43d427493345c36
+pihole_image: pihole/pihole:2026.11.0@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+pihole_unbound_image: klutchell/unbound:1.26.3@sha256:708f2bb58bf9e3939f01b2a56007fbf07a306b966188a651b783d9816135d1cc
 
 # DNS (53 tcp/udp) and the web UI are published on these addresses only: the VM's lab and
 # home-network addresses (site.hosts.<host>.ip / home_ip).
@@ -129,7 +129,7 @@ pihole_mem_limit: 384m
 # blocklist size, clients, query rate, cache and upstreams, query types and the top domains
 # and clients. false: no exporter.
 pihole_exporter_enabled: true
-pihole_exporter_image: ekofr/pihole-exporter:v1.3.1@sha256:4233c06fcd2d62c37b9345228bc9f798b3a66d052b4955ec6a0e5b8825e20827
+pihole_exporter_image: ekofr/pihole-exporter:v1.4.0@sha256:bd849cd5e0f7f89bf38943d7988c5facfd603d9813c4c089fcff8ed121f718bb
 pihole_exporter_port: 9617
 pihole_exporter_mem_limit: 64m
 pihole_unbound_mem_limit: 128m

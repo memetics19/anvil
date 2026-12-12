@@ -1,13 +1,43 @@
 # Managed by anvil (ansible/roles/arr_stack); changes here are overwritten on the next run.
 services:
-  qbittorrent:
-    image: {{ arr_stack_qbittorrent_image }}
-    container_name: qbittorrent
+  # The VPN for qBittorrent: ProtonVPN over a custom OpenVPN config. qBittorrent shares this
+  # container's network, so every byte it sends leaves through the tunnel, and it has no
+  # network at all if the tunnel drops. The config and credentials come from Vault (the role
+  # task above), written next to this file and never into git. qBittorrent's ports are
+  # published here because it shares this network namespace.
+  gluetun:
+    image: {{ arr_stack_gluetun_image }}
+    container_name: gluetun
     restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
     ports:
       - "{{ site.hosts[inventory_hostname].ip }}:8080:8080"
       - "{{ site.hosts[inventory_hostname].ip }}:6881:6881"
       - "{{ site.hosts[inventory_hostname].ip }}:6881:6881/udp"
+    volumes:
+      - ./gluetun:/gluetun
+    env_file:
+      - ./gluetun/vpn.env
+    environment:
+      - VPN_SERVICE_PROVIDER=custom
+      - VPN_TYPE=openvpn
+      - OPENVPN_CUSTOM_CONFIG=/gluetun/custom.ovpn
+      - VPN_PORT_FORWARDING=on
+      - VPN_PORT_FORWARDING_PROVIDER=protonvpn
+      - FIREWALL_INPUT_PORTS=8080
+      - FIREWALL_OUTBOUND_SUBNETS=172.16.0.0/12
+      - TZ={{ arr_stack_timezone }}
+
+  qbittorrent:
+    image: {{ arr_stack_qbittorrent_image }}
+    container_name: qbittorrent
+    restart: unless-stopped
+    # All traffic goes through gluetun. qBittorrent waits for the tunnel to be healthy before
+    # it starts, so it never runs without the VPN.
+    network_mode: "service:gluetun"
     volumes:
       - ./qbittorrent/config:/config
       - /home/ubuntu/media/downloads:/downloads
@@ -16,6 +46,9 @@ services:
       - PGID={{ arr_stack_gid }}
       - TZ={{ arr_stack_timezone }}
       - WEBUI_PORT=8080
+    depends_on:
+      gluetun:
+        condition: service_healthy
 
   prowlarr:
     image: {{ arr_stack_prowlarr_image }}

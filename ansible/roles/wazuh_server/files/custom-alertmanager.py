@@ -10,6 +10,7 @@ Standard library only.
 """
 import datetime
 import json
+import os
 import sys
 import urllib.request
 
@@ -39,11 +40,33 @@ def to_alertmanager(alert, critical_level, now):
     }]
 
 
+def load_allowlist(path):
+    """CVE ids, one per line, that must not raise a WazuhAlert. A fix is not out yet, so the
+    alert only repeats with no action to take. Comments start with #. Missing file: nothing
+    allowlisted."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")}
+    except OSError:
+        return set()
+
+
+def allowlisted(alert, allowlist):
+    if not allowlist:
+        return False
+    text = (alert.get("full_log") or "") + " " + alert.get("rule", {}).get("description", "")
+    return any(cve in text for cve in allowlist)
+
+
 def main(argv):
     if len(argv) < 4:
         raise SystemExit("usage: custom-alertmanager <alert file> <critical level> <hook url>")
     with open(argv[1], encoding="utf-8") as f:
         alert = json.load(f)
+    allowlist = load_allowlist(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                            "custom-alertmanager-allowlist"))
+    if allowlisted(alert, allowlist):
+        return
     critical = int(argv[2]) if argv[2].isdigit() else 12
     body = to_alertmanager(alert, critical, datetime.datetime.now(datetime.timezone.utc))
     req = urllib.request.Request(argv[3], data=json.dumps(body).encode(), method="POST",

@@ -1,8 +1,72 @@
+# qBittorrent runs inside the gluetun VPN container. Its ProtonVPN credentials and the custom
+# OpenVPN config come from Vault and are written next to the compose file, never into git. This
+# runs before the compose project so the files are in place when gluetun starts.
+- name: The VPN config for qBittorrent
+  tags: [always]
+  block:
+    - name: Read the VPN secrets from Vault
+      ansible.builtin.command:
+        argv:
+          - vault
+          - kv
+          - get
+          - -format=json
+          - "-mount={{ arr_stack_gluetun_vault_mount }}"
+          - "{{ arr_stack_gluetun_vault_path }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: arr_stack_gluetun_vault
+      no_log: true
+    - name: The gluetun directory
+      ansible.builtin.file:
+        path: "{{ arr_stack_dir }}/gluetun"
+        state: directory
+        mode: "0700"
+    - name: The custom OpenVPN config
+      ansible.builtin.copy:
+        content: "{{ (arr_stack_gluetun_vault.stdout | from_json).data.data.custom_ovpn }}"
+        dest: "{{ arr_stack_dir }}/gluetun/custom.ovpn"
+        mode: "0600"
+      no_log: true
+    - name: The forwarded-port sync script gluetun runs
+      ansible.builtin.copy:
+        # gluetun runs this on each NAT-PMP renewal with the forwarded port as $1, from inside
+        # its container (./gluetun is mounted at /gluetun). It waits for qBittorrent's WebUI
+        # before setting the listen port, so it does not race qBittorrent's start: the bare
+        # one-line up command ran first and failed ("exit 4"), leaving qBittorrent on a stale
+        # port so low-seed torrents got no inbound peers. LocalHostAuth is off, so no login.
+        content: |
+          #!/bin/sh
+          p="$1"; i=0
+          while [ "$i" -lt 60 ]; do
+            wget -q -O- --post-data "json={\"listen_port\":$p}" \
+              http://127.0.0.1:8080/api/v2/app/setPreferences && exit 0
+            i=$((i + 1)); sleep 2
+          done
+          exit 1
+        dest: "{{ arr_stack_dir }}/gluetun/pf-sync.sh"
+        mode: "0755"
+    - name: The VPN credentials and the forwarded-port sync
+      ansible.builtin.copy:
+        # The up command points at the script above. It lives in this file, not the compose
+        # environment, so gluetun's own {{ '{{PORTS}}' }} placeholder is not read as Jinja or
+        # YAML. qBittorrent's config has LocalHostAuth off, so the call needs no login.
+        content: |
+          OPENVPN_USER={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_user }}
+          OPENVPN_PASSWORD={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_password }}
+          VPN_PORT_FORWARDING_UP_COMMAND=/gluetun/pf-sync.sh {% raw %}{{PORTS}}{% endraw %}
+        dest: "{{ arr_stack_dir }}/gluetun/vpn.env"
+        mode: "0600"
+      no_log: true
+
 # The compose file is the whole role (plus the API keys): no app config written by default,
 # and nothing under the media library.
 - name: ARR compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ arr_stack_dir }}"
     compose_project_file: "{{ arr_stack_compose_file }}"
