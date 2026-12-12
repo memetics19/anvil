@@ -29,11 +29,16 @@
         dest: "{{ arr_stack_dir }}/gluetun/custom.ovpn"
         mode: "0600"
       no_log: true
-    - name: The VPN credentials
+    - name: The VPN credentials and the forwarded-port sync
       ansible.builtin.copy:
+        # The up command pushes ProtonVPN's forwarded port into qBittorrent on each NAT-PMP
+        # renewal, so low-seed torrents get inbound peers. It lives in this file, not the
+        # compose environment, so gluetun's own port placeholder is not read as Jinja or YAML.
+        # qBittorrent's config has LocalHostAuth off, so the call needs no login.
         content: |
           OPENVPN_USER={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_user }}
           OPENVPN_PASSWORD={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_password }}
+          VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c 'wget -q -O- --post-data "json={\"listen_port\":{% raw %}{{PORTS}}{% endraw %}}" http://127.0.0.1:8080/api/v2/app/setPreferences'
         dest: "{{ arr_stack_dir }}/gluetun/vpn.env"
         mode: "0600"
       no_log: true
