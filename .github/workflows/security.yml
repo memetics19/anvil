@@ -135,6 +135,7 @@ jobs:
             echo "xnet=$(get caddy_x_net_version)"
             echo "gojose=$(get caddy_go_jose_version)"
             echo "chi=$(get caddy_chi_version)"
+            echo "compress=$(get caddy_compress_version)"
             echo "go=$(get caddy_go_version | sed 's/^go//')"
           } | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
@@ -150,7 +151,8 @@ jobs:
             --with "github.com/caddy-dns/cloudflare@${{ steps.v.outputs.cloudflare }}" \
             --replace "golang.org/x/net=golang.org/x/net@${{ steps.v.outputs.xnet }}" \
             --replace "github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@${{ steps.v.outputs.gojose }}" \
-            --replace "github.com/go-chi/chi/v5=github.com/go-chi/chi/v5@${{ steps.v.outputs.chi }}"
+            --replace "github.com/go-chi/chi/v5=github.com/go-chi/chi/v5@${{ steps.v.outputs.chi }}" \
+            --replace "github.com/klauspost/compress=github.com/klauspost/compress@${{ steps.v.outputs.compress }}"
       - name: Report to the Security tab
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
