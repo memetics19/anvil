@@ -5,15 +5,15 @@
 class Anvil < Formula
   desc "One command over the make targets of the anvil homelab repo"
   homepage "https://github.com/memetics19/anvil"
-  version "0.37.0"
+  version "0.38.0"
   license "MIT"
 
   depends_on "git"
 
   on_macos do
     if Hardware::CPU.intel?
-      url "https://github.com/memetics19/anvil/releases/download/v0.37.0/anvil_0.37.0_darwin_amd64.tar.gz"
-      sha256 "812cd75a21da814290f75e109dbeee26a09cd90536a821cdcd9dd4c7c61f93b1"
+      url "https://github.com/memetics19/anvil/releases/download/v0.38.0/anvil_0.38.0_darwin_amd64.tar.gz"
+      sha256 "7cb7fa4e49df2916c092f529f8412abeabfd635e8bc654b7dad39abebd27f108"
 
       define_method(:install) do
         bin.install "anvil"
@@ -23,8 +23,8 @@ class Anvil < Formula
       end
     end
     if Hardware::CPU.arm?
-      url "https://github.com/memetics19/anvil/releases/download/v0.37.0/anvil_0.37.0_darwin_arm64.tar.gz"
-      sha256 "bcfab4207de8bf1428edc9af1376f80a23e3569d99ed887a283232340087cf69"
+      url "https://github.com/memetics19/anvil/releases/download/v0.38.0/anvil_0.38.0_darwin_arm64.tar.gz"
+      sha256 "6a93d6f9ab38ecd649ed79032b99609f2a91e504d022bb9d18f855688c161dae"
 
       define_method(:install) do
         bin.install "anvil"
@@ -37,8 +37,8 @@ class Anvil < Formula
 
   on_linux do
     if Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
-      url "https://github.com/memetics19/anvil/releases/download/v0.37.0/anvil_0.37.0_linux_amd64.tar.gz"
-      sha256 "e37a4739db4950771aba4ac9e36a25b2ccb05fa1097e64533f898395f5c05b62"
+      url "https://github.com/memetics19/anvil/releases/download/v0.38.0/anvil_0.38.0_linux_amd64.tar.gz"
+      sha256 "d71430450dd836fb363019629a41e2eb7b98a41513e725f8387e1e14d8e4a7c6"
       define_method(:install) do
         bin.install "anvil"
         bash_completion.install "completions/anvil.bash" => "anvil"
@@ -47,8 +47,8 @@ class Anvil < Formula
       end
     end
     if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
-      url "https://github.com/memetics19/anvil/releases/download/v0.37.0/anvil_0.37.0_linux_arm64.tar.gz"
-      sha256 "09f7e7171ce3bd0ec2d13c39ebd63d30c17d0ba02c92a6c4e957aa087b49a705"
+      url "https://github.com/memetics19/anvil/releases/download/v0.38.0/anvil_0.38.0_linux_arm64.tar.gz"
+      sha256 "8c0690c0112f522a9e0c89ff366a29750eb9ad841e56c571c84af8ec411aca45"
       define_method(:install) do
         bin.install "anvil"
         bash_completion.install "completions/anvil.bash" => "anvil"
