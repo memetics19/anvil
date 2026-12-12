@@ -753,9 +753,12 @@ the tool call sets `confirm=true`: without it the tool answers the command's own
 and returns its dry-run preview, so the agent can show what would happen and ask first.
 
 ```sh
-anvil mcp   # speaks MCP on stdio; an agent launches it as a local MCP server
+anvil mcp                 # stdio: an agent launches it as a local MCP server
+anvil mcp --http :8099    # HTTP: run it as a separate service an agent reaches by URL
 ```
 
-It is standard library only and holds no state. The agent reaches the lab through the same
-repo, `scripts/env.sh` and Vault as any other anvil run, so what the agent can do is exactly
-what the credentials on its host allow.
+Stdio is the simplest, but it puts anvil's whole runtime inside the agent. `--http` lets anvil
+run as its own service, so the ops toolchain and the credentials stay there and out of the
+agent. Either way it is standard library only and holds no state, and it reaches the lab
+through the same repo, `scripts/env.sh` and Vault as any other anvil run, so what the agent can
+do is exactly what the credentials on its host allow.

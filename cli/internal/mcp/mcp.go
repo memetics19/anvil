@@ -28,12 +28,19 @@ func init() {
 	})
 }
 
-const usage = `usage: anvil mcp
+const usage = `usage: anvil mcp [--http <address>]
 
-Serves anvil's commands over the Model Context Protocol on stdin and stdout, so an agent can run
-them as tools. One tool per command, named anvil_<command>. A command that changes state runs
-only when the tool call sets confirm=true. Without it the tool returns that command's dry-run
-preview instead of running it.
+Serves anvil's commands over the Model Context Protocol, so an agent can run them as tools. One
+tool per command, named anvil_<command>. A command that changes state runs only when the tool
+call sets confirm=true. Without it the tool returns that command's dry-run preview instead of
+running it.
+
+By default it speaks on stdin and stdout, which an agent launches as a local server. With
+--http it serves over HTTP instead (POST a JSON-RPC message, get one back), so it can run as a
+separate service an agent reaches by URL. Tool calls are serialised: one runs at a time.
+
+  anvil mcp                 # stdio
+  anvil mcp --http :8099    # HTTP on all interfaces, port 8099
 `
 
 // Read commands run with no confirmation. Everything else changes state and is confirm-gated.
@@ -68,9 +75,28 @@ type rpcError struct {
 }
 
 func cmdMCP(a *app.App, args []string) int {
-	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
-		fmt.Fprint(a.Stdout, usage)
-		return 0
+	var httpAddr string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "-h" || args[i] == "--help":
+			fmt.Fprint(a.Stdout, usage)
+			return 0
+		case args[i] == "--http":
+			if i+1 >= len(args) {
+				fmt.Fprint(a.Stderr, "anvil: mcp: --http needs an address, for example --http :8099\n")
+				return 2
+			}
+			httpAddr = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--http="):
+			httpAddr = strings.TrimPrefix(args[i], "--http=")
+		default:
+			fmt.Fprintf(a.Stderr, "anvil: mcp: unknown option %q\n", args[i])
+			return 2
+		}
+	}
+	if httpAddr != "" {
+		return serveHTTP(a, httpAddr)
 	}
 	sc := bufio.NewScanner(a.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
