@@ -1,0 +1,24 @@
+# anvil-mcp: anvil's commands over MCP (HTTP) for the Hermes agent, on Hermes' docker network so the
+# agent reaches it by name. No published ports: it is never exposed to the lab. Role anvil_mcp.
+services:
+  anvil-mcp:
+    image: {{ anvil_mcp_image }}
+    container_name: anvil-mcp
+    command: ["mcp", "--http", "0.0.0.0:{{ anvil_mcp_port }}", "--only", "{{ anvil_mcp_only }}"]
+    env_file: [vault.env]
+    # The env file (the read-only Vault token) is injected at create time, so a token rotation only
+    # takes once the container is recreated. This label changes with the token, so compose_project's
+    # per-service hash changes and it recreates anvil-mcp; the token itself is never in the label.
+    labels:
+      anvil_mcp.env_sha: "{{ anvil_mcp_token | hash('sha1') }}"
+    extra_hosts:
+      - "vault.internal.{{ site.domain }}:{{ anvil_mcp_gateway_ip }}"
+    restart: unless-stopped
+    mem_limit: {{ anvil_mcp_mem_limit }}
+    security_opt: ["no-new-privileges:true"]
+    networks: [default]
+
+networks:
+  default:
+    name: {{ anvil_mcp_network }}
+    external: true

@@ -1,0 +1,33 @@
+# anvil_mcp: anvil's own commands served to the Hermes agent over the Model Context Protocol, as a
+# separate HTTP service on the assistant VM's docker network (the one Hermes is on). The agent
+# reaches it by URL (role hermes, hermes_mcp_servers.anvil). Media and the read-only queries only
+# (anvil_mcp_only); the server gates anything that changes state behind a confirm, and the Vault
+# token it carries is read-only (policy anvil-mcp-ro). docs/cli.md, anvil mcp.
+anvil_mcp_dir: /opt/anvil-mcp
+anvil_mcp_src_dir: "{{ anvil_mcp_dir }}/src"
+anvil_mcp_repo: https://github.com/memetics19/anvil.git
+# The ref to build from. anvil's MCP server landed on main; pin this to a release tag once one is
+# cut with it. anvil is our own repo, so (unlike role hermes' third-party sources) a ref is enough.
+anvil_mcp_ref: main
+anvil_mcp_image: "anvil/anvil-mcp:{{ anvil_mcp_ref | regex_replace('[^A-Za-z0-9._-]', '-') }}"
+# A Go build stage, then a slim runtime with the Vault CLI and jq. Both pinned by digest so the
+# nightly Trivy scan (security.yml) picks them up from this file.
+anvil_mcp_builder_image: golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+anvil_mcp_runtime_image: debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+# The commands the agent may call: media (get, delete and unstick ask first; status and the reads
+# run straight away) and the read-only queries. Everything else - provisioning, Proxmox - is
+# refused, so the agent can never reach hardware or the hypervisor.
+anvil_mcp_only: media,status,services,doctor,drift
+anvil_mcp_port: 8099
+# Hermes' compose project network; the agent resolves the service by name there. Hermes must be up
+# first (role order in the play), as its compose creates the network.
+anvil_mcp_network: hermes_default
+anvil_mcp_mem_limit: 512m
+# The read-only Vault token (policy anvil-mcp-ro, read kv/homelab/*). Vault kv/<path>, key
+# vault_token. The server resolves vault.internal to the gateway (the VM uses public DNS, which
+# does not carry internal names) and trusts it with the system CA (a public Let's Encrypt chain).
+anvil_mcp_vault_mount: kv
+anvil_mcp_vault_path: homelab/assistant/anvil-mcp
+anvil_mcp_vault_addr: "https://vault.internal.{{ site.domain }}"
+anvil_mcp_vault_cacert: /etc/ssl/certs/ca-certificates.crt
+anvil_mcp_gateway_ip: "{{ site.hosts.apps.ip }}"

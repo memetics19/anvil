@@ -61,6 +61,11 @@ hermes_mcp_servers:
     url: https://mcp.zepto.co.in/mcp
     auth: oauth
     trust: untrusted
+  # anvil's own commands (role anvil_mcp runs the server on this VM's docker network). Media
+  # and read-only queries only; the server gates anything that changes state behind a confirm.
+  anvil:
+    url: http://anvil-mcp:{{ anvil_mcp_port | default(8099) }}/
+    trust: untrusted
   blinkit:
     command: /opt/mcp/blinkit/.venv/bin/python
     args: [/opt/mcp/blinkit/main.py]
