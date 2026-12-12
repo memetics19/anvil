@@ -15,6 +15,7 @@ import (
 	_ "github.com/memetics19/anvil/cli/internal/lab"
 	_ "github.com/memetics19/anvil/cli/internal/mcp"
 	_ "github.com/memetics19/anvil/cli/internal/media"
+	_ "github.com/memetics19/anvil/cli/internal/ops"
 	_ "github.com/memetics19/anvil/cli/internal/pools"
 	_ "github.com/memetics19/anvil/cli/internal/provision"
 	_ "github.com/memetics19/anvil/cli/internal/rotate"

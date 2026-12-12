@@ -129,6 +129,21 @@ grow-disk:
 	$(ENV); $(HVAC_CHECK); \
 	scripts/grow-disk.sh $(if $(CHECK),--check) "$(HOST)" "$(ADD)" "$(MOUNT)"
 
+# Reboot a VM and wait for it to come back. Nothing in the lab reboots on its own, so this is
+# the deliberate way (anvil reboot). The play targets every VM group but the enclave, and the
+# --limit scopes it to HOST. make reboot HOST=<vm>.
+reboot:
+	@set -eu -o pipefail; [ -n "$(HOST)" ] || { echo "usage: make reboot HOST=<name>" >&2; exit 1; }; \
+	$(ENV); $(HVAC_CHECK); \
+	cd ansible && ansible-playbook playbooks/reboot.yml --limit "$(HOST)" $(ARGS)
+
+# apt update and full-upgrade a VM, kernels and all. It does not reboot (run reboot after).
+# CHECK=1 simulates (apt dry run). make upgrade HOST=<vm> [CHECK=1].
+upgrade:
+	@set -eu -o pipefail; [ -n "$(HOST)" ] || { echo "usage: make upgrade HOST=<name> [CHECK=1]" >&2; exit 1; }; \
+	$(ENV); $(HVAC_CHECK); \
+	cd ansible && ansible-playbook playbooks/upgrade.yml --limit "$(HOST)" $(if $(CHECK),-e upgrade_check=true) $(ARGS)
+
 # New secrets (anvil rotate): the app makes a new key, the apps that use it follow, then
 # Vault and the dashboard. CHECK=1 is Ansible's check mode.
 # make rotate SECRET=radarr[,sonarr] [CHECK=1]
