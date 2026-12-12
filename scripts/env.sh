@@ -17,7 +17,17 @@ else
 fi
 _hl_root="$(cd "$(dirname "$_hl_src")/.." && pwd)"
 
-_hl_get() { security find-generic-password -s homelab -a "$1" -w 2>/dev/null; }
+# The operator's Mac keeps the secrets in its Keychain. A host without it (the Hermes agent's
+# Linux box) reads each item from an environment variable named HL_<ITEM>, dashes as
+# underscores and upper case, which that host sets from Vault. So env.sh works on both.
+_hl_get() {
+  if command -v security >/dev/null 2>&1; then
+    security find-generic-password -s homelab -a "$1" -w 2>/dev/null
+    return
+  fi
+  _hl_var="HL_$(printf '%s' "$1" | tr 'a-z-' 'A-Z_')"
+  printf '%s' "${!_hl_var-}"
+}
 # YAML on stdin -> the `site` dict as JSON. python3 with PyYAML, else the system Ruby
 # (Psych is in its stdlib).
 _hl_site_json() {
@@ -119,7 +129,7 @@ _hl_main() {
 
 _hl_main
 _hl_rc=$?
-unset _hl_v _hl_src _hl_root _hl_kc _hl_from _hl_gw
+unset _hl_v _hl_src _hl_root _hl_kc _hl_from _hl_gw _hl_var
 unset -f _hl_get _hl_site_json _hl_main
 if [ -n "$_hl_x" ]; then unset _hl_x; set -x; else unset _hl_x; fi
 # shellcheck disable=SC2317
