@@ -542,6 +542,7 @@ anvil media get tmdb:438631              # exact movie by its TMDb id, no title 
 anvil media get imdb:tt1160419           # or by its IMDb id
 anvil media get "the expanse" --tv       # a series: asks which season, then gets it
 anvil media get "the expanse" --tv --season 1   # just season 1, no prompt
+anvil media get "the expanse" --tv --season 1 --episode 3   # just that one episode
 anvil media get dune --pick 1 --quality Ultra-HD
 anvil media status                       # downloads in progress, what is still searched for,
 anvil media status --watch               # the free space, refreshed every 10 seconds
