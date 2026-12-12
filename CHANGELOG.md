@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/memetics19/anvil/compare/v0.37.0...v0.38.0) (2026-12-12)
+
+
+### Features
+
+* **cli:** anvil mcp, run anvil's commands as agent tools (plus reboot and upgrade) ([#280](https://github.com/memetics19/anvil/issues/280)) ([3709ff7](https://github.com/memetics19/anvil/commit/3709ff77a46a6247f880b69fd18993dd046bbd28))
+
 ## [0.37.0](https://github.com/memetics19/anvil/compare/v0.36.0...v0.37.0) (2026-12-11)
 
 
