@@ -3,6 +3,8 @@
 - name: ARR compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ arr_stack_dir }}"
     compose_project_file: "{{ arr_stack_compose_file }}"

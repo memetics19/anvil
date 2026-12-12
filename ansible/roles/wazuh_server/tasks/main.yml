@@ -240,6 +240,8 @@
 - name: Wazuh compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ wazuh_server_dir }}"
     compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yml.j2') }}"

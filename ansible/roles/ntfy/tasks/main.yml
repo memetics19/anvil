@@ -13,6 +13,8 @@
 - name: Ntfy compose project
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ ntfy_dir }}"
     compose_project_file: "{{ ntfy_dir }}/docker-compose.yml"

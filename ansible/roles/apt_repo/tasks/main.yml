@@ -131,6 +131,8 @@
 - name: Caddy for the apt repository
   ansible.builtin.include_role:
     name: compose_project
+    apply:
+      tags: [always]
   vars:
     compose_project_dir: "{{ apt_repo_dir }}"
     compose_project_file: "{{ apt_repo_dir }}/compose.yaml"
