@@ -19,9 +19,11 @@ lint:
 	else echo "skip ansible-lint: no ansible/"; fi
 
 
+# --log-opts=HEAD scans the branch being built, not every local ref: without it gitleaks walks
+# all branches, so a PR fails on an unmerged branch's content (and "all PRs" fail at once).
 secrets-scan:
 	@set -eu -o pipefail; \
-	gitleaks git --no-banner --config .gitleaks.toml . ; \
+	gitleaks git --no-banner --config .gitleaks.toml --log-opts="HEAD" . ; \
 	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - 2>/dev/null | tar -xf - -C "$$tmp"; \
 	gitleaks dir --no-banner --config .gitleaks.toml "$$tmp"
@@ -128,6 +130,21 @@ grow-disk:
 	  { echo "usage: make grow-disk HOST=<vm> ADD=<GB> [MOUNT=<path>] [CHECK=1]" >&2; exit 1; }; \
 	$(ENV); $(HVAC_CHECK); \
 	scripts/grow-disk.sh $(if $(CHECK),--check) "$(HOST)" "$(ADD)" "$(MOUNT)"
+
+# Reboot a VM and wait for it to come back. Nothing in the lab reboots on its own, so this is
+# the deliberate way (anvil reboot). The play targets every VM group but the enclave, and the
+# --limit scopes it to HOST. make reboot HOST=<vm>.
+reboot:
+	@set -eu -o pipefail; [ -n "$(HOST)" ] || { echo "usage: make reboot HOST=<name>" >&2; exit 1; }; \
+	$(ENV); $(HVAC_CHECK); \
+	cd ansible && ansible-playbook playbooks/reboot.yml --limit "$(HOST)" $(ARGS)
+
+# apt update and full-upgrade a VM, kernels and all. It does not reboot (run reboot after).
+# CHECK=1 simulates (apt dry run). make upgrade HOST=<vm> [CHECK=1].
+upgrade:
+	@set -eu -o pipefail; [ -n "$(HOST)" ] || { echo "usage: make upgrade HOST=<name> [CHECK=1]" >&2; exit 1; }; \
+	$(ENV); $(HVAC_CHECK); \
+	cd ansible && ansible-playbook playbooks/upgrade.yml --limit "$(HOST)" $(if $(CHECK),-e upgrade_check=true) $(ARGS)
 
 # New secrets (anvil rotate): the app makes a new key, the apps that use it follow, then
 # Vault and the dashboard. CHECK=1 is Ansible's check mode.

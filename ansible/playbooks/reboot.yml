@@ -1,0 +1,15 @@
+---
+# Reboot the hosts this run is limited to and wait for each to come back. Always run with a
+# --limit (anvil reboot, or make reboot HOST=x): the play targets every VM group but the
+# secrets enclave, so without a limit it would reboot them all. One at a time. The Proxmox
+# hosts are not in this inventory, so they are never a target here.
+- name: Reboot
+  hosts: guests:apps_servers:identity_servers:monitoring_servers:wazuh_servers:dispatcharr_servers:assistant_servers
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Reboot and wait for the host to return
+      become: true
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        post_reboot_delay: 30

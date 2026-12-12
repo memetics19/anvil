@@ -1,0 +1,21 @@
+# anvil-mcp, built by role anvil_mcp from anvil's own source: a Go build stage, then a slim runtime
+# with the Vault CLI and jq (scripts/media-env.sh reads the arr keys from Vault with them). The repo
+# stays in the image and ANVIL_REPO points at it, so anvil finds its Makefile and scripts.
+FROM {{ anvil_mcp_builder_image }} AS build
+WORKDIR /src
+COPY cli /src/cli
+RUN cd cli && CGO_ENABLED=0 GOFLAGS=-trimpath go build -o /anvil ./cmd/anvil
+
+FROM {{ anvil_mcp_runtime_image }}
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bash curl ca-certificates jq gnupg \
+ && curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com bookworm main" \
+      > /etc/apt/sources.list.d/hashicorp.list \
+ && apt-get update && apt-get install -y --no-install-recommends vault \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /anvil /usr/local/bin/anvil
+COPY . /opt/anvil-repo
+ENV ANVIL_REPO=/opt/anvil-repo
+WORKDIR /opt/anvil-repo
+ENTRYPOINT ["/usr/local/bin/anvil"]

@@ -45,6 +45,8 @@ the download to qBittorrent. The addresses and API keys come from Vault
                               (more phrasings, season packs at 1080p or 4K) and hands
                               the best one to Sonarr under a name it can parse. A movie
                               gets the same from Radarr.
+      --episode N             for a series, get only episode N of --season (needs both);
+                              monitors and searches just that one episode, not the season
       --quality NAME          quality profile (default 1080p+, the one role arr_stack keeps:
                               1080p and 4K, never 720p. Else HD-1080p, else the first)
       --yes                   do not ask before adding when the disk is nearly full
@@ -238,6 +240,7 @@ type mediaOpts struct {
 	keepFiles      bool
 	pick           int
 	season         int
+	episode        int
 	quality        string
 	prowlarr       arrEndpoint
 }
@@ -258,6 +261,7 @@ func cmdMedia(a *app.App, args []string) int {
 		fs.BoolVar(&o.yes, "yes", false, "")
 		fs.IntVar(&o.pick, "pick", 0, "")
 		fs.IntVar(&o.season, "season", 0, "")
+		fs.IntVar(&o.episode, "episode", 0, "")
 		fs.StringVar(&o.quality, "quality", "", "")
 	case "delete":
 		fs.BoolVar(&o.tv, "tv", false, "")
@@ -288,6 +292,20 @@ func cmdMedia(a *app.App, args []string) int {
 	if noTitle && term != "" {
 		fmt.Fprintf(a.Stderr, "anvil: media %s takes no title\n", sub)
 		return 2
+	}
+	// An episode belongs to a season of a series: --episode needs --tv and an explicit --season.
+	if o.episode != 0 {
+		switch {
+		case !o.tv:
+			fmt.Fprintln(a.Stderr, "anvil: media: --episode is for a series; add --tv")
+			return 2
+		case o.season <= 0:
+			fmt.Fprintln(a.Stderr, "anvil: media: --episode needs --season N (an episode belongs to a season)")
+			return 2
+		case o.episode < 1:
+			fmt.Fprintln(a.Stderr, "anvil: media: --episode N must be 1 or more")
+			return 2
+		}
 	}
 
 	cfg, err := mediaEnv(a)
@@ -328,7 +346,7 @@ func interleave(args []string) []string {
 		s := args[i]
 		if strings.HasPrefix(s, "-") {
 			flags = append(flags, s)
-			if (s == "--pick" || s == "-pick" || s == "--season" || s == "-season" || s == "--quality" || s == "-quality") && i+1 < len(args) {
+			if (s == "--pick" || s == "-pick" || s == "--season" || s == "-season" || s == "--episode" || s == "-episode" || s == "--quality" || s == "-quality") && i+1 < len(args) {
 				flags = append(flags, args[i+1])
 				i++
 			}
@@ -438,6 +456,14 @@ func mediaGet(a *app.App, c arr, term string, o mediaOpts) int {
 			fmt.Fprintf(a.Stderr, "anvil: media: %v\n", err)
 			return 1
 		}
+		if c.tv && season > 0 && o.episode > 0 {
+			if err := c.searchEpisode(it.ID, season, o.episode); err != nil {
+				fmt.Fprintf(a.Stderr, "anvil: media: %v\n", err)
+				return 1
+			}
+			fmt.Fprintf(a.Stdout, "%s is already added: %s searches S%02dE%02d again. Follow it with: anvil media status\n", it.label(), c.name(), season, o.episode)
+			return 0
+		}
 		if c.tv && season > 0 {
 			if err := c.searchSeason(it.ID, season); err != nil {
 				fmt.Fprintf(a.Stderr, "anvil: media: %v\n", err)
@@ -511,7 +537,14 @@ func mediaGet(a *app.App, c arr, term string, o mediaOpts) int {
 		return 1
 	}
 	what := it.label()
-	if c.tv && season > 0 {
+	switch {
+	case c.tv && season > 0 && o.episode > 0:
+		what = fmt.Sprintf("%s S%02dE%02d", it.label(), season, o.episode)
+		if err := c.searchEpisode(created.ID, season, o.episode); err != nil {
+			fmt.Fprintf(a.Stderr, "anvil: media: added, but the episode search failed: %v\n", err)
+			return 1
+		}
+	case c.tv && season > 0:
 		what = fmt.Sprintf("%s season %d", it.label(), season)
 		if err := c.searchSeason(created.ID, season); err != nil {
 			fmt.Fprintf(a.Stderr, "anvil: media: added, but the season search failed: %v\n", err)
@@ -520,9 +553,11 @@ func mediaGet(a *app.App, c arr, term string, o mediaOpts) int {
 	}
 	fmt.Fprintf(a.Stdout, "Added %s (%s, %s free). %s is searching for it now.\n", what, profileName, human(free), c.name())
 	if c.tv && season > 0 {
-		if !c.widerSeason(a, o.prowlarr, it.Title, created.ID, season) {
+		// A single episode leans on Sonarr's own search; the wider Prowlarr pass is season-level.
+		if o.episode == 0 && !c.widerSeason(a, o.prowlarr, it.Title, created.ID, season) {
 			return 1
 		}
+		fmt.Fprintln(a.Stdout, "Follow it with: anvil media status")
 		return 0
 	}
 	if !c.tv {
@@ -671,6 +706,55 @@ func (c arr) monitorSeason(seriesID, season int) error {
 		}
 	}
 	return c.do("PUT", fmt.Sprintf("series/%d", seriesID), sr, nil)
+}
+
+// searchEpisode monitors one episode of a season and searches the indexers for just it. Like
+// searchSeason it waits for Sonarr to load the series' episodes after an add, then narrows to the
+// one with this episode number.
+func (c arr) searchEpisode(seriesID, season, episode int) error {
+	var epID int
+	deadline := time.Now().Add(episodeWait)
+	for {
+		var eps []struct {
+			ID      int `json:"id"`
+			Season  int `json:"seasonNumber"`
+			Episode int `json:"episodeNumber"`
+		}
+		if err := c.do("GET", fmt.Sprintf("episode?seriesId=%d", seriesID), nil, &eps); err != nil {
+			return err
+		}
+		epID = 0
+		loaded := false
+		for _, e := range eps {
+			if e.Season == season {
+				loaded = true
+				if e.Episode == episode {
+					epID = e.ID
+				}
+			}
+		}
+		if epID > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			if loaded {
+				return fmt.Errorf("season %d has no episode %d", season, episode)
+			}
+			if len(eps) > 0 {
+				return fmt.Errorf("season %d has no episodes (does the series have it?)", season)
+			}
+			return fmt.Errorf("Sonarr has not loaded the episodes yet; run the same command again in a minute")
+		}
+		time.Sleep(episodePoll)
+	}
+	if err := c.do("PUT", "episode/monitor", map[string]any{"episodeIds": []int{epID}, "monitored": true}, nil); err != nil {
+		return err
+	}
+	// The series and its season must be monitored too, or Sonarr will not pursue the episode.
+	if err := c.monitorSeason(seriesID, season); err != nil {
+		return err
+	}
+	return c.do("POST", "command", map[string]any{"name": "EpisodeSearch", "episodeIds": []int{epID}}, nil)
 }
 
 // useProfile puts an item that is in the library on the profile get would add it with,

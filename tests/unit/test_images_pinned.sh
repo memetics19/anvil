@@ -8,7 +8,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fail=0
-built_here='^(caddy_image|iptv_streams_image|pulse_image|hermes_image|hermes_shops_image|[a-z_]+_caddy_image):'
+built_here='^(anvil_mcp_image|caddy_image|iptv_streams_image|pulse_image|hermes_image|hermes_shops_image|[a-z_]+_caddy_image):'
 
 # Image variables in role defaults.
 while IFS=: read -r file _ line; do
