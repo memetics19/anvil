@@ -310,6 +310,10 @@
       tags: [home_link, hermes]
     - role: hermes
       tags: [hermes]
+    # anvil's own commands over MCP for Hermes, on Hermes' docker network (after it, so the network
+    # exists). Media and read-only queries only, a read-only Vault token, writes gated by a confirm.
+    - role: anvil_mcp
+      tags: [anvil_mcp, hermes]
 
 # Home Assistant (docs/services.md, Home Assistant): local-first smart-home hub on the assistant
 # VM, reaching the home IoT over that VM's home VPN route.

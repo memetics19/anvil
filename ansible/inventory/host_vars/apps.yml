@@ -1,0 +1,5 @@
+# The anvil agent on the assistant VM reads Vault through the gateway with a read-only token.
+# This lets its address past the Vault route's admin allowlist, and only that Caddy route, not
+# the enclave firewall. See role caddy (caddy_vault_extra_sources, caddy_admin_sources).
+caddy_vault_extra_sources:
+  - "{{ site.hosts.assistant.ip }}/32"

@@ -514,6 +514,22 @@ Keys only travel in request headers, request bodies and stdin. They never show u
 command line, in the log or on screen. If only the dashboard step fails, the keys are
 already rotated and in Vault. Rerun `make vms ARGS="--tags homepage"`.
 
+## anvil reboot and anvil upgrade
+
+Deliberate, on-demand reboots and OS upgrades of a VM. Nothing in the lab reboots on its own
+and routine patching is left to unattended-upgrades, so these are the way to do it by hand.
+
+```sh
+anvil upgrade ragnarok   # apt update and full-upgrade, kernels and all. Does not reboot.
+anvil reboot  ragnarok   # reboot and wait for it to come back, to pick up a new kernel.
+```
+
+`upgrade` runs `make upgrade HOST=<vm> CHECK=1` first, an apt simulation that changes nothing,
+and shows what it would do. Then it asks and does the real `apt full-upgrade`. It never
+reboots: run `anvil reboot` afterwards. `reboot` asks, then reboots the VM and waits for it to
+answer again. `--yes` skips the question on either. The secrets enclave and the Proxmox hosts
+are never targets here: reboot a Proxmox host at the console, not over the VPN.
+
 ## anvil media
 
 Finds and downloads movies and series through Radarr and Sonarr on the media VM. They
@@ -526,6 +542,7 @@ anvil media get tmdb:438631              # exact movie by its TMDb id, no title 
 anvil media get imdb:tt1160419           # or by its IMDb id
 anvil media get "the expanse" --tv       # a series: asks which season, then gets it
 anvil media get "the expanse" --tv --season 1   # just season 1, no prompt
+anvil media get "the expanse" --tv --season 1 --episode 3   # just that one episode
 anvil media get dune --pick 1 --quality Ultra-HD
 anvil media status                       # downloads in progress, what is still searched for,
 anvil media status --watch               # the free space, refreshed every 10 seconds
@@ -727,3 +744,22 @@ fake `make` on `PATH` (`internal/testlab`). They cover:
 - that no output holds a value from the environment
 
 CI runs them and builds the binary for darwin/arm64 and linux/amd64.
+
+## anvil mcp
+
+Serves anvil's commands to an agent over the Model Context Protocol on stdin and stdout, so a
+tool-using agent (the Hermes assistant) can run them. One tool per command, named
+`anvil_<command>`. Read commands run straight away. A command that changes state runs only when
+the tool call sets `confirm=true`: without it the tool answers the command's own prompt with no
+and returns its dry-run preview, so the agent can show what would happen and ask first.
+
+```sh
+anvil mcp                 # stdio: an agent launches it as a local MCP server
+anvil mcp --http :8099    # HTTP: run it as a separate service an agent reaches by URL
+```
+
+Stdio is the simplest, but it puts anvil's whole runtime inside the agent. `--http` lets anvil
+run as its own service, so the ops toolchain and the credentials stay there and out of the
+agent. Either way it is standard library only and holds no state, and it reaches the lab
+through the same repo, `scripts/env.sh` and Vault as any other anvil run, so what the agent can
+do is exactly what the credentials on its host allow.

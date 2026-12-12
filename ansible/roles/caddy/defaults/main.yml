@@ -23,12 +23,14 @@ caddy_geoip2_version: v1.3.1
 caddy_xcaddy_version: v0.4.7
 # Modules xcaddy replaces with a fixed version, as Caddy 2.11.7's go.mod brings an
 # older one: golang.org/x/net 0.59 or 0.60 (CVE-2026-78669, CVE-2026-78661 and
-# CVE-2026-97045), github.com/go-jose/go-jose/v4 4.1.5 (CVE-2026-116587) and
-# github.com/go-chi/chi/v5 5.3.2 (CVE-2026-114437).
+# CVE-2026-97045), github.com/go-jose/go-jose/v4 4.1.5 (CVE-2026-116587),
+# github.com/go-chi/chi/v5 5.3.2 (CVE-2026-114437) and github.com/klauspost/compress
+# 1.20.1 (CVE-2026-116591, a zstd denial of service).
 caddy_x_net_version: v0.62.0
 caddy_go_jose_version: v4.1.6
 caddy_chi_version: v5.4.0
-caddy_builder_image: golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1
+caddy_compress_version: v1.20.2
+caddy_builder_image: golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
 caddy_go_version: go1.26.11
 caddy_base_image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 caddy_dockerfile: "{{ lookup('ansible.builtin.template', 'Dockerfile.j2') }}"
@@ -164,7 +166,11 @@ caddy_container_networks:
 # group_vars/all/enclave.yml), matched on the real client address (no proxy in front of
 # Caddy; Docker's DNAT keeps it).
 caddy_admin_only_routes: [vault]
-caddy_admin_sources: "{{ enclave_admin_sources | default([]) }}"
+# The enclave's operators, plus any extra sources for the Vault route only (caddy_vault_extra_sources,
+# host_vars). The extras widen only this Caddy route, never the enclave firewall, so a host that
+# reads Vault here (the anvil agent, with a read-only token) still cannot reach the enclave.
+caddy_admin_sources: "{{ (enclave_admin_sources | default([])) + (caddy_vault_extra_sources | default([])) }}"
+caddy_vault_extra_sources: []
 
 # Infrastructure pages (admin UIs and dashboards that show or change the lab): only the
 # operator's devices may use them too, every other client gets 403. Applied to each name

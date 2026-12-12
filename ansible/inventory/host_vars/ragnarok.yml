@@ -15,4 +15,8 @@ arr_stack_app_logins: false
 # address. pve is the hypervisor, already trusted here (it reads the library over NFS), and the
 # arr ports still carry API-key auth behind the guard. Referenced by the Vault variable so no
 # address is stored in the repo.
-port_guard_extra_sources: "{{ (site.admin_sources | default([])) + (site.admin_vpn_sources | default([])) + [site.pve.ip ~ '/32'] }}"
+# The assistant VM is also allowed: the anvil agent there runs anvil media, which reaches the
+# arr apps' API directly with a key. Everyone else is still blocked by the guard.
+port_guard_extra_sources: >-
+  {{ (site.admin_sources | default([])) + (site.admin_vpn_sources | default([]))
+     + [site.pve.ip ~ '/32', site.hosts.assistant.ip ~ '/32'] }}

@@ -39,6 +39,8 @@ exceptions=(
   'scripts/backup.sh|prune'
   # apt cache cleanup inside the IPTV image build, not on the host
   'ansible/roles/iptv/templates/Dockerfile.j2|rm -rf /var/lib/apt/lists/*'
+  # apt cache cleanup inside the anvil-mcp image build, not on the host
+  'ansible/roles/anvil_mcp/templates/Dockerfile.j2|&& rm -rf /var/lib/apt/lists/*'
   # apt, npm and uv cache cleanup and dev-dependency pruning inside the Hermes shops image
   # build, not on the host
   'ansible/roles/hermes/templates/Dockerfile.shops.j2|&& rm -rf /var/lib/apt/lists/*'
