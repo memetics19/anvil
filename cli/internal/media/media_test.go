@@ -118,7 +118,7 @@ func (f *fakeArr) server(t *testing.T) *httptest.Server {
 				_, _ = io.WriteString(w, `[]`)
 				break
 			}
-			_, _ = io.WriteString(w, `[{"id":101,"seasonNumber":1},{"id":102,"seasonNumber":1},{"id":201,"seasonNumber":2}]`)
+			_, _ = io.WriteString(w, `[{"id":101,"seasonNumber":1,"episodeNumber":1},{"id":102,"seasonNumber":1,"episodeNumber":2},{"id":201,"seasonNumber":2,"episodeNumber":1}]`)
 		case p == "release":
 			_, _ = io.WriteString(w, or(f.releases, `[]`))
 		case p == "qualityprofile":
@@ -461,6 +461,42 @@ func TestMediaGetSeriesSeason(t *testing.T) {
 	}
 	if sonarr5.epCalls < 2 {
 		t.Errorf("did not wait and retry: epCalls = %d", sonarr5.epCalls)
+	}
+}
+
+func TestMediaGetSeriesEpisode(t *testing.T) {
+	defer func(w, p time.Duration) { episodeWait, episodePoll = w, p }(episodeWait, episodePoll)
+	episodeWait, episodePoll = 2*time.Second, time.Millisecond
+
+	seasons := `"seasons":[{"seasonNumber":0},{"seasonNumber":1},{"seasonNumber":2}]`
+	lookup := `[{"title":"The Expanse","year":2015,"tvdbId":280619,` + seasons + `}]`
+
+	// --season 1 --episode 2: add with only season 1 monitored, then monitor and search just
+	// episode 2 of season 1 (id 102) via EpisodeSearch, not the whole season.
+	sonarr := &fakeArr{tv: true, lookup: lookup, free: 200 << 30}
+	l := mediaLab(t, &fakeArr{}, sonarr)
+	if code := l.Run("", "media", "get", "the", "expanse", "--tv", "--season", "1", "--episode", "2"); code != 0 {
+		t.Fatalf("exit %d: %s", code, l.Err.String())
+	}
+	put := sonarr.posts["episode/monitor"][0]
+	ids, _ := put["episodeIds"].([]any)
+	if len(ids) != 1 || ids[0] != float64(102) || put["monitored"] != true {
+		t.Errorf("episode/monitor = %v", put)
+	}
+	cmd := sonarr.posts["command"][0]
+	cids, _ := cmd["episodeIds"].([]any)
+	if cmd["name"] != "EpisodeSearch" || len(cids) != 1 || cids[0] != float64(102) {
+		t.Errorf("command = %v", cmd)
+	}
+
+	// --episode needs --tv and an explicit --season.
+	l2 := mediaLab(t, &fakeArr{}, &fakeArr{tv: true, lookup: lookup, free: 200 << 30})
+	if code := l2.Run("", "media", "get", "the", "expanse", "--tv", "--episode", "2"); code != 2 {
+		t.Fatalf("episode without season: exit %d, want 2", code)
+	}
+	l3 := mediaLab(t, &fakeArr{lookup: lookup, free: 200 << 30}, &fakeArr{})
+	if code := l3.Run("", "media", "get", "the", "expanse", "--episode", "2", "--season", "1"); code != 2 {
+		t.Fatalf("episode without --tv: exit %d, want 2", code)
 	}
 }
 
