@@ -1,3 +1,43 @@
+# qBittorrent runs inside the gluetun VPN container. Its ProtonVPN credentials and the custom
+# OpenVPN config come from Vault and are written next to the compose file, never into git. This
+# runs before the compose project so the files are in place when gluetun starts.
+- name: The VPN config for qBittorrent
+  tags: [always]
+  block:
+    - name: Read the VPN secrets from Vault
+      ansible.builtin.command:
+        argv:
+          - vault
+          - kv
+          - get
+          - -format=json
+          - "-mount={{ arr_stack_gluetun_vault_mount }}"
+          - "{{ arr_stack_gluetun_vault_path }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: arr_stack_gluetun_vault
+      no_log: true
+    - name: The gluetun directory
+      ansible.builtin.file:
+        path: "{{ arr_stack_dir }}/gluetun"
+        state: directory
+        mode: "0700"
+    - name: The custom OpenVPN config
+      ansible.builtin.copy:
+        content: "{{ (arr_stack_gluetun_vault.stdout | from_json).data.data.custom_ovpn }}"
+        dest: "{{ arr_stack_dir }}/gluetun/custom.ovpn"
+        mode: "0600"
+      no_log: true
+    - name: The VPN credentials
+      ansible.builtin.copy:
+        content: |
+          OPENVPN_USER={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_user }}
+          OPENVPN_PASSWORD={{ (arr_stack_gluetun_vault.stdout | from_json).data.data.openvpn_password }}
+        dest: "{{ arr_stack_dir }}/gluetun/vpn.env"
+        mode: "0600"
+      no_log: true
+
 # The compose file is the whole role (plus the API keys): no app config written by default,
 # and nothing under the media library.
 - name: ARR compose project
