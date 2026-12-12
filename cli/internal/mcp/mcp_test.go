@@ -85,9 +85,25 @@ func TestReadRunsWithoutConfirm(t *testing.T) {
 	}
 }
 
+func TestOnlyAllowList(t *testing.T) {
+	allowed = parseOnly("version")
+	defer func() { allowed = nil }()
+
+	// The list shows only the allowed command.
+	out := drive(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	if !strings.Contains(out, "anvil_version") || strings.Contains(out, "anvil_faketest") {
+		t.Fatalf("only=version should list version and not faketest:\n%s", out)
+	}
+	// Calling a command that is not allowed is refused, nothing runs.
+	out = drive(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"anvil_faketest","arguments":{"confirm":true}}}`)
+	if !strings.Contains(out, "unavailable") {
+		t.Fatalf("faketest should be unavailable:\n%s", out)
+	}
+}
+
 func TestUnknownToolErrors(t *testing.T) {
 	out := drive(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"anvil_nope","arguments":{}}}`)
-	if !strings.Contains(out, "unknown tool") {
+	if !strings.Contains(out, "unknown or unavailable tool") {
 		t.Fatalf("expected unknown tool error:\n%s", out)
 	}
 }

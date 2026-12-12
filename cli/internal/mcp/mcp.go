@@ -39,8 +39,12 @@ By default it speaks on stdin and stdout, which an agent launches as a local ser
 --http it serves over HTTP instead (POST a JSON-RPC message, get one back), so it can run as a
 separate service an agent reaches by URL. Tool calls are serialised: one runs at a time.
 
-  anvil mcp                 # stdio
-  anvil mcp --http :8099    # HTTP on all interfaces, port 8099
+--only <a,b,c> exposes only those commands as tools and refuses the rest, so a deployment can
+keep, say, hardware provisioning away from the agent.
+
+  anvil mcp                                    # stdio, every command
+  anvil mcp --http :8099                       # HTTP on all interfaces, port 8099
+  anvil mcp --http :8099 --only media,status   # HTTP, only these two commands
 `
 
 // Read commands run with no confirmation. Everything else changes state and is confirm-gated.
@@ -54,6 +58,28 @@ var mediaWrite = map[string]bool{"get": true, "delete": true, "unstick": true}
 
 // Commands never exposed as tools.
 var hidden = map[string]bool{"mcp": true, "help": true, "completion": true}
+
+// allowed, when set by --only, is the allow-list of commands the server exposes. nil exposes
+// every command. The deployment uses it to keep, say, hardware provisioning away from the
+// agent: anvil mcp --only media,status,doctor,drift,reboot,upgrade,rotate.
+var allowed map[string]bool
+
+func toolAllowed(name string) bool {
+	if hidden[name] {
+		return false
+	}
+	return allowed == nil || allowed[name]
+}
+
+func parseOnly(s string) map[string]bool {
+	m := map[string]bool{}
+	for _, name := range strings.Split(s, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			m[name] = true
+		}
+	}
+	return m
+}
 
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -90,6 +116,15 @@ func cmdMCP(a *app.App, args []string) int {
 			i++
 		case strings.HasPrefix(args[i], "--http="):
 			httpAddr = strings.TrimPrefix(args[i], "--http=")
+		case args[i] == "--only":
+			if i+1 >= len(args) {
+				fmt.Fprint(a.Stderr, "anvil: mcp: --only needs a comma-separated list of commands\n")
+				return 2
+			}
+			allowed = parseOnly(args[i+1])
+			i++
+		case strings.HasPrefix(args[i], "--only="):
+			allowed = parseOnly(strings.TrimPrefix(args[i], "--only="))
 		default:
 			fmt.Fprintf(a.Stderr, "anvil: mcp: unknown option %q\n", args[i])
 			return 2
@@ -143,7 +178,7 @@ func handle(a *app.App, req rpcRequest) (rpcResponse, bool) {
 func toolList() []map[string]any {
 	var tools []map[string]any
 	for _, c := range app.Commands() {
-		if hidden[c.Name] {
+		if !toolAllowed(c.Name) {
 			continue
 		}
 		desc := c.Summary
@@ -185,8 +220,8 @@ func callTool(a *app.App, req rpcRequest) (rpcResponse, bool) {
 	}
 	name := strings.ReplaceAll(strings.TrimPrefix(p.Name, "anvil_"), "_", "-")
 	c, found := app.FindCommand(name)
-	if !found || hidden[name] {
-		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32602, Message: "unknown tool: " + p.Name}}, false
+	if !found || !toolAllowed(name) {
+		return rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32602, Message: "unknown or unavailable tool: " + p.Name}}, false
 	}
 	if isWrite(name, p.Arguments.Args) && !p.Arguments.Confirm {
 		out := runCommand(a, c, p.Arguments.Args, "n\n")
