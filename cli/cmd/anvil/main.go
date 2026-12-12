@@ -13,6 +13,7 @@ import (
 	_ "github.com/memetics19/anvil/cli/internal/doctor"
 	_ "github.com/memetics19/anvil/cli/internal/drift"
 	_ "github.com/memetics19/anvil/cli/internal/lab"
+	_ "github.com/memetics19/anvil/cli/internal/mcp"
 	_ "github.com/memetics19/anvil/cli/internal/media"
 	_ "github.com/memetics19/anvil/cli/internal/pools"
 	_ "github.com/memetics19/anvil/cli/internal/provision"
