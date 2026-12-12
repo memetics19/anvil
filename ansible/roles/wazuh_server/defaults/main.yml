@@ -33,6 +33,11 @@ wazuh_server_alertmanager_level: 10
 wazuh_server_alertmanager_critical_level: 12
 wazuh_server_alertmanager_url: >-
   {{ ('http://' ~ site.hosts.monitoring.ip ~ ':9093/api/v2/alerts') if site.hosts.monitoring is defined else '' }}
+# CVE ids that must not raise a WazuhAlert: Debian has no fix out yet, so the alert only
+# repeats with nothing to do. Reviewed when the distro ships the patch, then removed from here.
+wazuh_server_cve_allowlist:
+  # No fix in Debian 12 for pve's libunbound8 (2026-12-12).
+  - CVE-2026-81642
 # anvil's own rule files (files/), checked by the running manager before they are installed.
 wazuh_server_anvil_rules:
   - anvil_tetragon_rules.xml
