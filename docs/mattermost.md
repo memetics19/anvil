@@ -110,8 +110,15 @@ shared buffer. Nothing in the architecture changes.
 
 ```
 make tf-plan && make tf-apply        # the VM
-make vm HOST=mattermost              # the role, once the VM is up
+make ceph ARGS="--tags rgw"          # the backup S3 user, bucket and keys in Vault
+make vm HOST=identity                # Authentik: the OAuth client and its secret, read next
+make vm HOST=mattermost              # the role, once the VM is up and the secret exists
+make vm HOST=apps                    # the gateway route for chat.<domain>
 ```
+
+Order matters. The mattermost role reads the sign-in client secret that the
+authentik role writes, so identity runs first. The backup job asserts the Ceph
+S3 keys, so ceph runs before the role.
 
 The first admin is created in the app on first load, then Authentik sign in is
 enabled. Everyone else arrives through Authentik.
