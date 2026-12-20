@@ -1,0 +1,5 @@
+- name: Restart mattermost
+  ansible.builtin.command: docker restart mattermost
+  changed_when: true
+  failed_when: false
+  when: not ansible_check_mode

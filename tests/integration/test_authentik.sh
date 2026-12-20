@@ -36,6 +36,9 @@ cat >"$tmp/play.yml" <<PLAY
     inventory_hostname: identity
     gateway_domain: lab.example.com
     site:
+      # The public domain, distinct from the internal gateway domain above. The public
+      # Mattermost app uses it; the internal apps keep the gateway domain.
+      domain: example.test
       email: admin@example.com
       services:
         - {name: pve, host: pve.ip, port: 8006, scheme: https}
@@ -56,6 +59,7 @@ cat >"$tmp/play.yml" <<PLAY
       bootstrap_token: test-bootstrap-token
       proxmox_client_secret: test-proxmox-client-secret
       grafana_client_secret: test-grafana-client-secret
+      mattermost_client_secret: test-mattermost-client-secret
     authentik_backup_keys: {s3_access_key: FAKEACCESSKEY0000000, s3_secret_key: fakesecretkey0000000000000000000000000000}
   vars_files:
     - $PWD/ansible/roles/authentik/defaults/main.yml
@@ -76,7 +80,7 @@ if ansible-playbook -i localhost, -c local "$tmp/play.yml" >"$tmp/render.log" 2>
   bad_ "templates render"; cat "$tmp/render.log"; exit 1; fi
 
 c=$tmp/docker-compose.yaml
-secrets='test-secret-key|test-postgres-password|test-bootstrap-password|test-bootstrap-token|test-proxmox-client-secret|test-grafana-client-secret'
+secrets='test-secret-key|test-postgres-password|test-bootstrap-password|test-bootstrap-token|test-proxmox-client-secret|test-grafana-client-secret|test-mattermost-client-secret'
 # shellcheck disable=SC2329  # called through check's eval
 py() { python3 -c "import yaml; s=yaml.safe_load(open('$c'))['services']; $1"; }
 
@@ -100,6 +104,8 @@ check "compose: the worker has no Docker socket and does not run as root" \
   "py 'w=s[\"worker\"]; assert \"user\" not in w and not any(\"docker.sock\" in v for v in w[\"volumes\"])'"
 check "compose: forwarded headers trusted from the gateway's lab address only" \
   "py 'assert all(s[n][\"environment\"][\"AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS\"]==\"192.0.2.121/32\" for n in (\"server\",\"worker\"))'"
+check "compose: the session cookie is scoped to site.domain so the public auth host works" \
+  "py 'assert all(s[n][\"environment\"][\"AUTHENTIK_COOKIE_DOMAIN\"]==\"example.test\" for n in (\"server\",\"worker\"))'"
 check "compose: each container reads only its own env file" \
   "py 'assert s[\"server\"][\"env_file\"]==s[\"worker\"][\"env_file\"]==\"authentik.env\" and s[\"db\"][\"env_file\"]==\"db.env\"'"
 check "authentik.env: the four secrets and the bootstrap email, no Postgres password variable" \
@@ -111,13 +117,15 @@ check "authentik.env: the four secrets and the bootstrap email, no Postgres pass
    ! grep -q POSTGRES_PASSWORD '$tmp/authentik.env'"
 check "db.env: only the Postgres password" \
   "[ \"\$(grep -v '^#' '$tmp/db.env')\" = 'POSTGRES_PASSWORD=test-postgres-password' ]"
-check "vault: kv/homelab/identity/authentik with the six keys" \
-  "[ \"\$(cat '$tmp/vault')\" = 'homelab/identity/authentik secret_key,postgres_password,bootstrap_password,bootstrap_token,proxmox_client_secret,grafana_client_secret' ]"
+check "vault: kv/homelab/identity/authentik with the seven keys" \
+  "[ \"\$(cat '$tmp/vault')\" = 'homelab/identity/authentik secret_key,postgres_password,bootstrap_password,bootstrap_token,proxmox_client_secret,grafana_client_secret,mattermost_client_secret' ]"
 
 check "authentik.env: the Proxmox client secret for the blueprint" \
   "grep -qx 'ANVIL_PROXMOX_CLIENT_SECRET=test-proxmox-client-secret' '$tmp/authentik.env'"
 check "authentik.env: Grafana's client secret for the blueprint" \
   "grep -qx 'ANVIL_GRAFANA_CLIENT_SECRET=test-grafana-client-secret' '$tmp/authentik.env'"
+check "authentik.env: Mattermost's client secret for the blueprint" \
+  "grep -qx 'ANVIL_MATTERMOST_CLIENT_SECRET=test-mattermost-client-secret' '$tmp/authentik.env'"
 check "compose: the worker reads anvil's blueprints read-only, the server does not" \
   "py 'assert \"./blueprints:/blueprints/anvil:ro\" in s[\"worker\"][\"volumes\"] and not any(\"blueprints\" in v for v in s[\"server\"][\"volumes\"])'"
 
@@ -135,8 +143,8 @@ by=lambda m: [x for x in e if x['model']==m]
 $1"; }
 check "blueprint: no secret value in it, the client secret from the environment" \
   "! grep -q -E '$secrets' '$sso' && grep -q 'client_secret: !Env \[ANVIL_PROXMOX_CLIENT_SECRET, \"\"\]' '$sso'"
-check "blueprint: one group, the default lab-admins" \
-  "bpy 'assert [x[\"identifiers\"] for x in by(\"authentik_core.group\")]==[dict(name=\"lab-admins\")]'"
+check "blueprint: two groups, the admin group and chat's own group" \
+  "bpy 'assert [x[\"identifiers\"] for x in by(\"authentik_core.group\")]==[dict(name=\"lab-admins\"), dict(name=\"mattermost-users\")]'"
 check "blueprint: every login needs a second factor, set up at the next login when missing" \
   "bpy 'm=by(\"authentik_stages_authenticator_validate.authenticatorvalidatestage\"); assert len(m)==1
 a=m[0][\"attrs\"]; assert m[0][\"identifiers\"]==dict(name=\"default-authentication-mfa-validation\")
@@ -148,8 +156,10 @@ assert p[\"mode\"]==\"forward_domain\" and p[\"cookie_domain\"]==\"lab.example.c
 check "blueprint: the embedded outpost serves the gateway provider at the browser's address" \
   "bpy 'o=by(\"authentik_outposts.outpost\")[0]; assert o[\"identifiers\"]==dict(managed=\"goauthentik.io/outposts/embedded\")
 assert o[\"attrs\"][\"providers\"]==[[\"!KeyOf\",\"gateway-provider\"]] and o[\"attrs\"][\"config\"][\"authentik_host\"]==\"https://auth.lab.example.com\"'"
-check "blueprint: every app is bound to the group only" \
-  "bpy 'b=by(\"authentik_policies.policybinding\"); assert len(b)==8 and all(x[\"identifiers\"][\"group\"]==[\"!KeyOf\",\"sso-group\"] for x in b)'"
+check "blueprint: every app is group-gated, chat to its own group and the rest to the admin group" \
+  "bpy 'b=by(\"authentik_policies.policybinding\"); assert len(b)==9
+assert all(x[\"identifiers\"][\"group\"] in ([\"!KeyOf\",\"sso-group\"],[\"!KeyOf\",\"mattermost-users-group\"]) for x in b)
+assert sum(1 for x in b if x[\"identifiers\"][\"group\"]==[\"!KeyOf\",\"mattermost-users-group\"])==1'"
 check "blueprint: Proxmox may use the login code flow and refresh tokens, nothing else" \
   "bpy 'p=by(\"authentik_providers_oauth2.oauth2provider\")[0][\"attrs\"]; assert p[\"grant_types\"]==[\"authorization_code\",\"refresh_token\"]'"
 check "blueprint: a tile per service except auth and the Proxmox app's name, a disabled one removed" \
@@ -165,12 +175,19 @@ assert t[\"lab-tv\"][\"name\"]==\"Live TV\" and t[\"lab-tv\"][\"meta_icon\"]==\"
 assert (t[\"lab-mystery\"][\"name\"], t[\"lab-mystery\"][\"group\"])==(\"mystery\",\"Other\")'"
 check "blueprint: every present tile is bound to the group only" \
   "bpy 'b=[x[\"identifiers\"][\"target\"][1] for x in by(\"authentik_policies.policybinding\")]
-assert sorted(b)==[\"ceph-app\",\"gateway-app\",\"grafana-app\",\"proxmox-app\",\"tile-mystery\",\"tile-pve2\",\"tile-sonarr\",\"tile-tv\"], b'"
+assert sorted(b)==[\"ceph-app\",\"gateway-app\",\"grafana-app\",\"mattermost-app\",\"proxmox-app\",\"tile-mystery\",\"tile-pve2\",\"tile-sonarr\",\"tile-tv\"], b'"
 check "blueprint: Grafana logs in by OpenID Connect, back to its exact login URL only" \
   "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-grafana\"][0][\"attrs\"]
 assert p[\"client_id\"]==\"grafana\" and p[\"client_type\"]==\"confidential\"
 assert p[\"redirect_uris\"]==[{\"matching_mode\": \"strict\", \"url\": \"https://grafana.lab.example.com/login/generic_oauth\"}], p[\"redirect_uris\"]
 a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"grafana\"][0]; assert a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"grafana-provider\"]'"
+check "blueprint: Mattermost logs in by its GitLab OAuth, with a numeric id from a custom scope" \
+  "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-mattermost\"][0][\"attrs\"]
+assert p[\"client_id\"]==\"mattermost\" and p[\"client_type\"]==\"confidential\"
+assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://team.example.test/signup/gitlab/complete\"}], p[\"redirect_uris\"]
+assert [\"!KeyOf\",\"mattermost-scope\"] in p[\"property_mappings\"]
+m=by(\"authentik_providers_oauth2.scopemapping\")[0][\"attrs\"]; assert m[\"scope_name\"]==\"mattermost\" and \"request.user.pk\" in m[\"expression\"]
+a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"mattermost\"][0]; assert a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"mattermost-provider\"]'"
 check "blueprint: Ceph logs in by SAML at its gateway name, by Authentik user name" \
   "bpy 'p=by(\"authentik_providers_saml.samlprovider\")[0][\"attrs\"]
 assert p[\"acs_url\"]==\"https://ceph.lab.example.com/auth/saml2\" and p[\"audience\"]==\"https://ceph.lab.example.com/auth/saml2/metadata\"

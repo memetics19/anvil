@@ -1,0 +1,38 @@
+# Managed by Ansible (role mattermost). Started by mattermost-backup.timer, or by hand:
+#   sudo systemctl start mattermost-backup && journalctl -u mattermost-backup -n 20
+[Unit]
+Description=Mattermost backup to the Ceph S3 gateway (age-encrypted)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# Root: the job runs pg_dump inside the database container (docker) and reads the data
+# directory, which belongs to the image's user.
+User=root
+# The S3 remote "mmb" for rclone (endpoint and keys). Mode 600.
+EnvironmentFile={{ mattermost_backup_etc }}/rclone.env
+ExecStart=/usr/local/sbin/mattermost-backup
+# The work directory (the plaintext dump and the encrypted archive) is on tmpfs, in
+# /run/mattermost-backup (mode 700, removed by systemd when the job ends), never on disk.
+RuntimeDirectory=mattermost-backup
+RuntimeDirectoryMode=0700
+Environment=TMPDIR=%t/mattermost-backup
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=60min

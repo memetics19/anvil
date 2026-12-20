@@ -1,0 +1,130 @@
+# Nightly backup job (templates/mattermost-backup.sh.j2) and its timer. The S3 keys are
+# made by `make ceph` (RGW user with the backup bucket only) and read from Vault here.
+
+- name: Host packages for the backup job
+  ansible.builtin.apt:
+    name: "{{ mattermost_backup_packages }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Backup S3 key digests in Vault
+  ansible.builtin.command:
+    argv: ["{{ mattermost_repo_scripts }}/vault-kv-digests.sh", "{{ mattermost_backup_vault_path }}", "{{ mattermost_vault_mount }}"]
+  delegate_to: localhost
+  become: false
+  register: mattermost_backup_digests
+  changed_when: false
+  check_mode: false
+
+- name: The backup S3 keys are in Vault (written by make ceph)
+  ansible.builtin.assert:
+    that:
+      - mattermost_backup_digests.stdout is search('(^|\n)s3_access_key ')
+      - mattermost_backup_digests.stdout is search('(^|\n)s3_secret_key ')
+    fail_msg: "kv/{{ mattermost_backup_vault_path }} has no s3_access_key/s3_secret_key: run make ceph first"
+    quiet: true
+
+- name: Read the backup S3 keys from Vault
+  ansible.builtin.set_fact:
+    mattermost_backup_keys: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get', mattermost_backup_vault_path,
+                engine_mount_point=mattermost_vault_mount,
+                url=lookup('env', 'VAULT_ADDR'),
+                token=lookup('env', 'VAULT_TOKEN'),
+                ca_cert=lookup('env', 'VAULT_CACERT')).secret }}
+  no_log: true
+
+# Plain tokens only: they are written unquoted into a systemd environment file.
+- name: The backup S3 keys are plain tokens
+  ansible.builtin.assert:
+    that:
+      - mattermost_backup_keys.s3_access_key | default('') is match('^[A-Za-z0-9]{16,128}$')
+      - mattermost_backup_keys.s3_secret_key | default('') is match('^[A-Za-z0-9+/]{30,128}$')
+    fail_msg: "kv/{{ mattermost_backup_vault_path }}: the S3 keys are not plain RGW keys"
+    quiet: true
+
+- name: The backup recipient is an age public key (Keychain backup-age-recipient)
+  ansible.builtin.assert:
+    that: mattermost_backup_age_recipient | trim is match('^age1[02-9ac-hj-np-z]{58}$')
+    fail_msg: >-
+      no age recipient: the controller's Keychain item backup-age-recipient (service homelab) is
+      missing; run scripts/backup-key-init.sh once (or set mattermost_backup_age_recipient)
+    quiet: true
+
+- name: Backup config directory
+  ansible.builtin.file:
+    path: "{{ mattermost_backup_etc }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Backup recipient (public key)
+  ansible.builtin.copy:
+    content: "{{ mattermost_backup_age_recipient | trim }}\n"
+    dest: "{{ mattermost_backup_etc }}/age-recipients"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render the S3 remote
+  ansible.builtin.set_fact:
+    mattermost_rclone_env: "{{ lookup('ansible.builtin.template', 'rclone.env.j2') }}"
+  no_log: true
+
+- name: S3 remote for the job (keys from Vault)
+  ansible.builtin.copy:
+    content: "{{ mattermost_rclone_env }}"
+    dest: "{{ mattermost_backup_etc }}/rclone.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Backup script
+  ansible.builtin.template:
+    src: mattermost-backup.sh.j2
+    dest: /usr/local/sbin/mattermost-backup
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Backup service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [mattermost-backup.service, mattermost-backup.timer]
+  register: mattermost_backup_units
+
+- name: Backup timer enabled
+  ansible.builtin.systemd_service:
+    name: mattermost-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ mattermost_backup_units is changed }}"
+  # In check mode on a new host the unit is not there yet.
+  when: not (ansible_check_mode and mattermost_backup_units is changed)
+
+# The job's credentials reach the bucket (a listing; nothing is written).
+- name: The backup bucket answers with the job's keys
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail; set -a; . {{ mattermost_backup_etc }}/rclone.env; set +a;
+      rclone lsf --files-only mmb:{{ mattermost_backup_bucket }}
+      | { grep -cE '^mattermost-[0-9]{8}-[0-9]{6}\.tar\.age$' || true; }
+    executable: /bin/bash
+  register: mattermost_backup_list
+  changed_when: false
+  failed_when: mattermost_backup_list.rc != 0 or mattermost_backup_list.stdout | trim is not match('^[0-9]+$')
+  when: not ansible_check_mode
+
+- name: Backups in the bucket
+  ansible.builtin.debug:
+    msg: "{{ mattermost_backup_bucket }}: {{ mattermost_backup_list.stdout | default('') | trim }} backup(s)"
+  when: not ansible_check_mode

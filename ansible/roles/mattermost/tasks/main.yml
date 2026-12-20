@@ -1,0 +1,145 @@
+# Mattermost on its own VM (defaults/main.yml). Secrets first, then the files, the backup and
+# the project.
+
+# --- secrets ---------------------------------------------------------------------------------
+- name: Key digests stored in Vault
+  ansible.builtin.command:
+    argv: ["{{ mattermost_repo_scripts }}/vault-kv-digests.sh", "{{ mattermost_vault_path }}", "{{ mattermost_vault_mount }}"]
+  delegate_to: localhost
+  become: false
+  register: mattermost_vault_digests
+  changed_when: false
+  check_mode: false
+
+- name: Keys already in Vault
+  ansible.builtin.set_fact:
+    mattermost_vault_keys: "{{ mattermost_vault_digests.stdout_lines | map('split', ' ') | map('first') | list }}"
+
+# The value goes from openssl straight into Vault and is never displayed or logged. The other
+# key here (smtp_password) is put there by hand. The sign-in client secret is not here: the
+# authentik role owns it, on the identity VM, and this role reads it below.
+- name: Generate the database password into Vault
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      openssl rand -hex 24 | tr -d '\n' |
+      vault kv {{ 'patch' if (mattermost_vault_keys | length > 0) else 'put' }}
+      -mount={{ mattermost_vault_mount }} {{ mattermost_vault_path }} db_password=- >/dev/null
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  changed_when: true
+  when: "'db_password' not in mattermost_vault_keys"
+
+# In check mode a password that would be generated above does not exist yet.
+- name: The password is readable
+  ansible.builtin.set_fact:
+    mattermost_have_secrets: "{{ not (ansible_check_mode and 'db_password' not in mattermost_vault_keys) }}"
+
+- name: Read the secrets from Vault
+  ansible.builtin.set_fact:
+    mattermost_secrets: >-
+      {{ lookup('community.hashi_vault.vault_kv2_get', mattermost_vault_path,
+                engine_mount_point=mattermost_vault_mount,
+                url=lookup('env', 'VAULT_ADDR'),
+                token=lookup('env', 'VAULT_TOKEN'),
+                ca_cert=lookup('env', 'VAULT_CACERT')).secret }}
+  no_log: true
+  when: mattermost_have_secrets | bool
+
+- name: The password is present
+  ansible.builtin.assert:
+    that:
+      - mattermost_secrets.db_password | default('') | length >= 32
+    fail_msg: "kv/{{ mattermost_vault_path }}: db_password is missing or empty"
+    quiet: true
+  no_log: true
+  when: mattermost_have_secrets | bool
+
+# The sign-in client secret lives in the identity VM's Vault, made by the authentik role. This
+# VM only reads it, the same owner and reader split Proxmox uses (role pve_sso). The client id
+# is a fixed string, so only the secret comes from Vault.
+- name: Read the sign-in client secret from Vault
+  ansible.builtin.set_fact:
+    mattermost_oauth_secret: >-
+      {{ (lookup('community.hashi_vault.vault_kv2_get', mattermost_oauth_vault_path,
+                 engine_mount_point=mattermost_oauth_vault_mount,
+                 url=lookup('env', 'VAULT_ADDR'),
+                 token=lookup('env', 'VAULT_TOKEN'),
+                 ca_cert=lookup('env', 'VAULT_CACERT')).secret)[mattermost_oauth_vault_key] | default('') }}
+  no_log: true
+  when: mattermost_oauth_enabled | bool
+
+- name: The sign-in client secret is there (the authentik role makes it)
+  ansible.builtin.assert:
+    that: mattermost_oauth_secret is match('^[A-Za-z0-9]{32,}$')
+    fail_msg: "kv/{{ mattermost_oauth_vault_path }} has no {{ mattermost_oauth_vault_key }}: run make vm HOST=identity first"
+    quiet: true
+  no_log: true
+  when: mattermost_oauth_enabled | bool
+
+# --- files -----------------------------------------------------------------------------------
+- name: Project directory
+  ansible.builtin.file:
+    path: "{{ mattermost_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# The image runs as uid and gid 2000 and writes to all of these.
+- name: Data, config, logs and plugin directories (the image's user)
+  ansible.builtin.file:
+    path: "{{ mattermost_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ mattermost_uid }}"
+    group: "{{ mattermost_gid }}"
+    mode: "0750"
+  loop: [data, config, logs, plugins, client-plugins]
+
+- name: Database password for PostgreSQL (root only)
+  ansible.builtin.copy:
+    dest: "{{ mattermost_dir }}/postgres.env"
+    content: "POSTGRES_PASSWORD={{ mattermost_secrets.db_password }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: mattermost_have_secrets | bool
+
+- name: Mattermost settings (root only, holds the database password)
+  ansible.builtin.template:
+    src: mattermost.env.j2
+    dest: "{{ mattermost_dir }}/mattermost.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart mattermost
+  when: mattermost_have_secrets | bool
+
+# --- backups ---------------------------------------------------------------------------------
+- name: Nightly backups
+  ansible.builtin.include_tasks: backup.yml
+
+# --- project ---------------------------------------------------------------------------------
+- name: Mattermost compose project
+  ansible.builtin.include_role:
+    name: compose_project
+    apply:
+      tags: [always]
+  vars:
+    compose_project_dir: "{{ mattermost_dir }}"
+    compose_project_content: "{{ lookup('ansible.builtin.template', 'docker-compose.yaml.j2') }}"
+    # The file holds the VM's address: keep it out of --diff output.
+    compose_project_diff: false
+
+- name: Mattermost answers
+  ansible.builtin.uri:
+    url: "http://{{ mattermost_bind_ip }}:{{ mattermost_port }}/api/v4/system/ping"
+    status_code: [200]
+  register: mattermost_up
+  until: mattermost_up.status == 200
+  retries: 30
+  delay: 10
+  when: not ansible_check_mode
