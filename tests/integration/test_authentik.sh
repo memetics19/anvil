@@ -143,8 +143,8 @@ by=lambda m: [x for x in e if x['model']==m]
 $1"; }
 check "blueprint: no secret value in it, the client secret from the environment" \
   "! grep -q -E '$secrets' '$sso' && grep -q 'client_secret: !Env \[ANVIL_PROXMOX_CLIENT_SECRET, \"\"\]' '$sso'"
-check "blueprint: one group, the default lab-admins" \
-  "bpy 'assert [x[\"identifiers\"] for x in by(\"authentik_core.group\")]==[dict(name=\"lab-admins\")]'"
+check "blueprint: two groups, the admin group and chat's own group" \
+  "bpy 'assert [x[\"identifiers\"] for x in by(\"authentik_core.group\")]==[dict(name=\"lab-admins\"), dict(name=\"mattermost-users\")]'"
 check "blueprint: every login needs a second factor, set up at the next login when missing" \
   "bpy 'm=by(\"authentik_stages_authenticator_validate.authenticatorvalidatestage\"); assert len(m)==1
 a=m[0][\"attrs\"]; assert m[0][\"identifiers\"]==dict(name=\"default-authentication-mfa-validation\")
@@ -156,8 +156,10 @@ assert p[\"mode\"]==\"forward_domain\" and p[\"cookie_domain\"]==\"lab.example.c
 check "blueprint: the embedded outpost serves the gateway provider at the browser's address" \
   "bpy 'o=by(\"authentik_outposts.outpost\")[0]; assert o[\"identifiers\"]==dict(managed=\"goauthentik.io/outposts/embedded\")
 assert o[\"attrs\"][\"providers\"]==[[\"!KeyOf\",\"gateway-provider\"]] and o[\"attrs\"][\"config\"][\"authentik_host\"]==\"https://auth.lab.example.com\"'"
-check "blueprint: every app is bound to the group only" \
-  "bpy 'b=by(\"authentik_policies.policybinding\"); assert len(b)==9 and all(x[\"identifiers\"][\"group\"]==[\"!KeyOf\",\"sso-group\"] for x in b)'"
+check "blueprint: every app is group-gated, chat to its own group and the rest to the admin group" \
+  "bpy 'b=by(\"authentik_policies.policybinding\"); assert len(b)==9
+assert all(x[\"identifiers\"][\"group\"] in ([\"!KeyOf\",\"sso-group\"],[\"!KeyOf\",\"mattermost-users-group\"]) for x in b)
+assert sum(1 for x in b if x[\"identifiers\"][\"group\"]==[\"!KeyOf\",\"mattermost-users-group\"])==1'"
 check "blueprint: Proxmox may use the login code flow and refresh tokens, nothing else" \
   "bpy 'p=by(\"authentik_providers_oauth2.oauth2provider\")[0][\"attrs\"]; assert p[\"grant_types\"]==[\"authorization_code\",\"refresh_token\"]'"
 check "blueprint: a tile per service except auth and the Proxmox app's name, a disabled one removed" \
