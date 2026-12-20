@@ -1,0 +1,58 @@
+#!/bin/bash
+# Managed by Ansible (role mattermost). Backs up Mattermost to the Ceph S3 gateway; run
+# nightly by mattermost-backup.timer (mattermost-backup.service, which also supplies the S3
+# remote "mmb" through rclone's environment).
+#   1. pg_dump (custom format) of the database, run inside the database container, plus a tar
+#      of the data directory (uploaded files) and the config directory;
+#   2. one tar, encrypted with age to the recipients file (the operator's public key: nothing
+#      on this host can decrypt a backup);
+#   3. uploaded as mattermost-YYYYMMDD-HHMMSS.tar.age, then checked by size;
+#   4. of the objects named like that, all but the newest KEEP are deleted (nothing else in
+#      the bucket is touched).
+# The work directory is under $TMPDIR, which the unit puts on tmpfs (/run/mattermost-backup):
+# the plaintext copy never touches the disk. Settings come from the environment (the unit),
+# with these defaults.
+set -euo pipefail
+
+dir=${MM_BACKUP_DIR:-{{ mattermost_dir }}}
+container=${MM_BACKUP_DB_CONTAINER:-mattermost-postgres}
+recipients=${MM_BACKUP_RECIPIENTS:-{{ mattermost_backup_etc }}/age-recipients}
+remote=${MM_BACKUP_REMOTE:-mmb:{{ mattermost_backup_bucket }}}
+keep=${MM_BACKUP_KEEP:-{{ mattermost_backup_keep }}}
+db_user={{ mattermost_db_user }}
+db_name={{ mattermost_db_name }}
+pattern='^mattermost-[0-9]{8}-[0-9]{6}\.tar\.age$'
+
+die() { echo "mattermost-backup: $*" >&2; exit 1; }
+[ -d "$dir/data" ] || die "no data directory at $dir/data"
+[ -s "$recipients" ] || die "no age recipients file $recipients"
+case $keep in '' | *[!0-9]* | 0) die "KEEP must be a positive number" ;; esac
+
+umask 077
+# The dump and the archive both sit in the work directory (tmpfs): need about twice the data
+# plus the database.
+need=$(du -sk "$dir/data" "$dir/config" | awk '{s += $1} END {print 2 * s + 1024}')
+free=$(df -Pk "${TMPDIR:-/var/tmp}" | awk 'NR == 2 {print $4}')
+[ "$need" -lt "$free" ] || die "work space ${TMPDIR:-/var/tmp} has ${free} KiB free, needs at least ${need} KiB"
+name="mattermost-$(date -u +%Y%m%d-%H%M%S).tar.age"
+work=$(mktemp -d "${TMPDIR:-/var/tmp}/mattermost-backup.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/mattermost"
+
+# Consistent while Mattermost writes. The local socket in the container needs no password.
+docker exec "$container" pg_dump -U "$db_user" -d "$db_name" -Fc >"$work/mattermost/db.dump"
+[ -s "$work/mattermost/db.dump" ] || die "the database dump is empty"
+docker exec -i "$container" pg_restore -l <"$work/mattermost/db.dump" >/dev/null ||
+  die "the database dump cannot be read back"
+cp -a "$dir/data" "$dir/config" "$work/mattermost/"
+
+tar -C "$work" -cf - mattermost | age -R "$recipients" -o "$work/$name"
+size=$(wc -c <"$work/$name" | tr -d ' ')
+
+rclone copyto --s3-no-check-bucket "$work/$name" "$remote/$name"
+[ "$(rclone lsf --format s "$remote/$name")" = "$size" ] || die "$name: the uploaded size differs"
+
+rclone lsf --files-only "$remote" | { grep -E "$pattern" || true; } | sort -r | tail -n "+$((keep + 1))" |
+  while IFS= read -r old; do rclone deletefile "$remote/$old"; echo "mattermost-backup: deleted $old"; done
+
+echo "mattermost-backup: uploaded $name ($size bytes); keeping the newest $keep"

@@ -1,0 +1,12 @@
+# Managed by Ansible (role mattermost).
+[Unit]
+Description=Nightly Mattermost backup
+
+[Timer]
+OnCalendar={{ mattermost_backup_calendar }}
+RandomizedDelaySec=20m
+# A run missed while the VM was off happens at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

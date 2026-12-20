@@ -1,0 +1,60 @@
+# Mattermost (team chat) on the mattermost VM: compose project "mattermost" in /opt/mattermost,
+# Team Edition plus its own PostgreSQL. The gateway serves it publicly (a later change). Its
+# own email and password sign-in stays. Sign-in through Authentik is off until
+# mattermost_oauth_enabled is set.
+mattermost_dir: /opt/mattermost
+# Team Edition 10.5, multi-arch index digest.
+mattermost_image: mattermost/mattermost-team-edition:10.5@sha256:e42ce95b1217d8ff178dad8d2ce1cb65e72ad7e19438ad3c32221cf5ad3918d2
+# PostgreSQL 16.16 on Alpine, multi-arch index digest.
+mattermost_postgres_image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+mattermost_port: 8065
+# Published on the VM's lab address only. The gateway, Pulse and the admin sources reach it
+# (port_guard, inventory host_vars/mattermost.yml). Never on every address.
+mattermost_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"
+mattermost_site_url: "https://chat.{{ site.domain }}"
+mattermost_db_name: mattermost
+mattermost_db_user: mattermost
+# Hard caps, swap included. The VM has 4 GB (terraform/vm_mattermost.tf).
+mattermost_mem_limit: 2g
+mattermost_postgres_mem_limit: 1g
+mattermost_timezone: Asia/Kolkata
+# The uid and gid the Mattermost image runs as. The data directories belong to them.
+mattermost_uid: 2000
+mattermost_gid: 2000
+mattermost_vault_mount: kv
+mattermost_vault_path: "homelab/{{ inventory_hostname }}/mattermost"
+mattermost_repo_scripts: "{{ playbook_dir }}/../../scripts"
+
+# --- email -----------------------------------------------------------------------------------
+# Off while the host is empty. Set the host, the port, the user and the sender to turn it on.
+# The password is the Vault key smtp_password, read when it exists.
+mattermost_smtp_host: ''
+mattermost_smtp_port: '587'
+mattermost_smtp_user: ''
+mattermost_smtp_from: ''
+
+# --- sign-in through Authentik ---------------------------------------------------------------
+# Off in this change. When on, Mattermost uses its GitLab OAuth setting pointed at Authentik,
+# with the Vault keys oauth_client_id and oauth_client_secret.
+mattermost_oauth_enabled: false
+mattermost_oauth_auth_endpoint: "https://auth.{{ site.domain }}/application/o/authorize/"
+mattermost_oauth_token_endpoint: "https://auth.{{ site.domain }}/application/o/token/"
+mattermost_oauth_userinfo_endpoint: "https://auth.{{ site.domain }}/application/o/userinfo/"
+
+# --- backups ---------------------------------------------------------------------------------
+# A systemd timer runs mattermost-backup nightly: pg_dump of the database plus the data
+# directory, tarred and encrypted with age to the operator's backup recipient, uploaded to the
+# Ceph S3 bucket below, keeping the newest mattermost_backup_keep of the objects it wrote. The
+# S3 keys are made by `make ceph` (an RGW user with this bucket only) and read from Vault.
+mattermost_backup_bucket: mattermost-backups
+mattermost_backup_keep: 14
+mattermost_backup_calendar: "*-*-* 03:45:00"
+mattermost_backup_etc: /etc/mattermost-backup
+mattermost_backup_packages: [age, rclone]
+mattermost_backup_vault_path: homelab/apps/mattermost-backup
+mattermost_backup_endpoint: "http://{{ site.pve.ip }}:7480"
+# The same public key the other backups use (Keychain backup-age-recipient on the controller,
+# scripts/backup-key-init.sh): only the operator's identity can read a backup.
+mattermost_backup_age_recipient: >-
+  {{ lookup('ansible.builtin.pipe',
+            'security find-generic-password -s homelab -a backup-age-recipient -w 2>/dev/null || true') }}

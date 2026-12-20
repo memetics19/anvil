@@ -1,0 +1,56 @@
+# Managed by anvil (ansible/roles/mattermost); changes here are overwritten on the next run.
+services:
+  postgres:
+    image: {{ mattermost_postgres_image }}
+    container_name: mattermost-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: {{ mattermost_db_user }}
+      POSTGRES_DB: {{ mattermost_db_name }}
+      # The password (Vault) is in postgres.env, root's file only.
+      TZ: {{ mattermost_timezone }}
+    env_file:
+      - ./postgres.env
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{ mattermost_db_user }} -d {{ mattermost_db_name }}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - internal
+    mem_limit: {{ mattermost_postgres_mem_limit }}
+    memswap_limit: {{ mattermost_postgres_mem_limit }}
+
+  mattermost:
+    image: {{ mattermost_image }}
+    container_name: mattermost
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "{{ mattermost_bind_ip }}:{{ mattermost_port }}:8065"
+    env_file:
+      - ./mattermost.env
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data:/mattermost/data
+      - ./config:/mattermost/config
+      - ./logs:/mattermost/logs
+      - ./plugins:/mattermost/plugins
+      - ./client-plugins:/mattermost/client/plugins
+    networks:
+      - internal
+    mem_limit: {{ mattermost_mem_limit }}
+    memswap_limit: {{ mattermost_mem_limit }}
+
+volumes:
+  postgres_data:
+
+networks:
+  internal:
