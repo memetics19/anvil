@@ -1,0 +1,4 @@
+# The Mattermost VM. Its web page, API and websockets (8065) answer only the gateway,
+# Pulse and the admin sources (role port_guard). Clients reach it through the gateway.
+port_guard_ports: [8065]
+port_guard_extra_sources: "{{ (site.admin_sources | default([])) + (site.admin_vpn_sources | default([])) }}"
