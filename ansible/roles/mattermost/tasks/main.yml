@@ -15,8 +15,9 @@
   ansible.builtin.set_fact:
     mattermost_vault_keys: "{{ mattermost_vault_digests.stdout_lines | map('split', ' ') | map('first') | list }}"
 
-# The value goes from openssl straight into Vault and is never displayed or logged. Other keys
-# (smtp_password, oauth_client_id, oauth_client_secret) are put there by hand or by later roles.
+# The value goes from openssl straight into Vault and is never displayed or logged. The other
+# key here (smtp_password) is put there by hand. The sign-in client secret is not here: the
+# authentik role owns it, on the identity VM, and this role reads it below.
 - name: Generate the database password into Vault
   ansible.builtin.shell:
     cmd: >-
@@ -54,6 +55,28 @@
     quiet: true
   no_log: true
   when: mattermost_have_secrets | bool
+
+# The sign-in client secret lives in the identity VM's Vault, made by the authentik role. This
+# VM only reads it, the same owner and reader split Proxmox uses (role pve_sso). The client id
+# is a fixed string, so only the secret comes from Vault.
+- name: Read the sign-in client secret from Vault
+  ansible.builtin.set_fact:
+    mattermost_oauth_secret: >-
+      {{ (lookup('community.hashi_vault.vault_kv2_get', mattermost_oauth_vault_path,
+                 engine_mount_point=mattermost_oauth_vault_mount,
+                 url=lookup('env', 'VAULT_ADDR'),
+                 token=lookup('env', 'VAULT_TOKEN'),
+                 ca_cert=lookup('env', 'VAULT_CACERT')).secret)[mattermost_oauth_vault_key] | default('') }}
+  no_log: true
+  when: mattermost_oauth_enabled | bool
+
+- name: The sign-in client secret is there (the authentik role makes it)
+  ansible.builtin.assert:
+    that: mattermost_oauth_secret is match('^[A-Za-z0-9]{32,}$')
+    fail_msg: "kv/{{ mattermost_oauth_vault_path }} has no {{ mattermost_oauth_vault_key }}: run make vm HOST=identity first"
+    quiet: true
+  no_log: true
+  when: mattermost_oauth_enabled | bool
 
 # --- files -----------------------------------------------------------------------------------
 - name: Project directory

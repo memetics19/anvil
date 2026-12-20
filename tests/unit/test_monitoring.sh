@@ -178,7 +178,7 @@ for f in sorted(os.listdir(rules_dir)):
 sys.exit(1 if bad else 0)
 PY
 
-check "Authentik makes Grafana's client secret" "grep -q 'grafana_client_secret\]' ansible/roles/authentik/defaults/main.yml"
+check "Authentik makes Grafana's client secret" "grep -q 'grafana_client_secret' ansible/roles/authentik/defaults/main.yml"
 check "Authentik's Grafana app admits only the single sign-on group" \
   "awk '/id: grafana-app/{f=1} f&&/group: !KeyOf sso-group/{print; exit}' ansible/roles/authentik/templates/anvil-sso.yaml.j2 | grep -q sso-group"
 

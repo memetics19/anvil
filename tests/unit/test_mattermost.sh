@@ -15,6 +15,7 @@ bad_() { echo "FAIL $1"; fail=1; }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad_ "$1"; fi; }
 r=$PWD/ansible/roles/mattermost
 fake_db=fakedbpw0123456789abcdef0123456789abcdef
+fake_oauth=fakeoauthsecret0123456789abcdef01
 
 cat >"$tmp/inv.yml" <<'INV'
 all:
@@ -28,7 +29,9 @@ render() { # render <name> <extra vars json>
   hosts: mattermost
   gather_facts: false
   connection: local
-  vars_files: [$r/defaults/main.yml]
+  vars_files:
+    - $PWD/ansible/inventory/group_vars/all/gateway.yml
+    - $r/defaults/main.yml
   vars:
     site:
       domain: example.test
@@ -38,8 +41,9 @@ render() { # render <name> <extra vars json>
     mattermost_secrets:
       db_password: $fake_db
       smtp_password: fakesmtppw0123456789
-      oauth_client_id: fakeclientid
-      oauth_client_secret: fakeclientsecret0123456789
+    # The sign-in client secret is set by a Vault read task in the role. The render does not
+    # run tasks, so the test supplies the fact the way that read would.
+    mattermost_oauth_secret: $fake_oauth
   tasks:
     - ansible.builtin.template: {src: "$r/templates/docker-compose.yaml.j2", dest: "$tmp/$1-compose.yaml", mode: "0600"}
       delegate_to: localhost
@@ -49,7 +53,8 @@ PLAY
   ansible-playbook -i "$tmp/inv.yml" "$tmp/play-$1.yml" -e "$2" >"$tmp/render-$1.log" 2>&1
 }
 if render base '{}'; then ok "compose and env render"; else bad_ "compose and env render"; cat "$tmp/render-base.log"; exit 1; fi
-if render on '{"mattermost_smtp_host": "smtp.example.test", "mattermost_oauth_enabled": true}'; then ok "renders with email and sign-in on"; else bad_ "renders with email and sign-in on"; cat "$tmp/render-on.log"; exit 1; fi
+if render on '{"mattermost_smtp_host": "smtp.example.test"}'; then ok "renders with email on"; else bad_ "renders with email on"; cat "$tmp/render-on.log"; exit 1; fi
+if render off '{"mattermost_oauth_enabled": false}'; then ok "renders with sign-in off"; else bad_ "renders with sign-in off"; cat "$tmp/render-off.log"; exit 1; fi
 c=$tmp/base-compose.yaml
 e=$tmp/base.env
 t=$r/tasks/main.yml
@@ -62,7 +67,7 @@ check "the app waits for a healthy database" "grep -A2 'depends_on:' '$c' | grep
 check "no new privileges on both" "[ \$(grep -cx '      - no-new-privileges:true' '$c') = 2 ]"
 check "memory capped on both" "grep -qx '    mem_limit: 2g' '$c' && grep -qx '    mem_limit: 1g' '$c'"
 check "settings come from a root-only env file" "grep -qx '      - ./mattermost.env' '$c' && grep -B3 'mattermost.env\"\$' '$t' | grep -q 'src: mattermost.env.j2' && grep -A6 'src: mattermost.env.j2' '$t' | grep -q 'mode: \"0600\"'"
-check "no secret in the compose file" "! grep -qE '$fake_db|fakesmtppw|fakeclient' '$c' && ! grep -v '^ *#' '$c' | grep -qE 'POSTGRES_PASSWORD|MM_SQLSETTINGS'"
+check "no secret in the compose file" "! grep -qE '$fake_db|fakesmtppw|$fake_oauth' '$c' && ! grep -v '^ *#' '$c' | grep -qE 'POSTGRES_PASSWORD|MM_SQLSETTINGS'"
 
 # env
 check "PostgreSQL is the datasource" "grep -qx 'MM_SQLSETTINGS_DRIVERNAME=postgres' '$e' && grep -qx 'MM_SQLSETTINGS_DATASOURCE=postgres://mattermost:$fake_db@postgres:5432/mattermost?sslmode=disable&connect_timeout=10' '$e'"
@@ -70,14 +75,23 @@ check "the open server is off" "grep -qx 'MM_TEAMSETTINGS_ENABLEOPENSERVER=false
 check "local mode is off" "grep -qx 'MM_SERVICESETTINGS_ENABLELOCALMODE=false' '$e'"
 check "site URL from the domain" "grep -qx 'MM_SERVICESETTINGS_SITEURL=https://chat.example.test' '$e'"
 check "email off by default" "! grep -q 'MM_EMAILSETTINGS_' '$e'"
-check "sign-in through Authentik off by default" "! grep -q 'MM_GITLABSETTINGS_' '$e'"
+check "sign-in through Authentik on by default" "grep -qx 'MM_GITLABSETTINGS_ENABLE=true' '$e'"
+check "sign-in uses the fixed client id, not a Vault-stored id" "grep -qx 'MM_GITLABSETTINGS_ID=mattermost' '$e'"
+check "the three endpoints point at the auth host (gateway domain)" "grep -qx 'MM_GITLABSETTINGS_AUTHENDPOINT=https://auth.example.test/application/o/authorize/' '$e' && grep -qx 'MM_GITLABSETTINGS_TOKENENDPOINT=https://auth.example.test/application/o/token/' '$e' && grep -qx 'MM_GITLABSETTINGS_USERAPIENDPOINT=https://auth.example.test/application/o/userinfo/' '$e'"
+check "the client secret comes from the Vault read, verbatim" "grep -qx 'MM_GITLABSETTINGS_SECRET=$fake_oauth' '$e'"
+check "the scope requests the custom numeric-id scope" "grep -qx 'MM_GITLABSETTINGS_SCOPE=openid email mattermost' '$e'"
+check "the env reads the secret from the Vault fact, no secret inline" "grep -q 'MM_GITLABSETTINGS_SECRET={{ mattermost_oauth_secret }}' '$r/templates/mattermost.env.j2'"
+check "the secret location is Vault (identity path), no literal secret in defaults" "grep -qx 'mattermost_oauth_vault_path: homelab/identity/authentik' '$r/defaults/main.yml' && grep -qx 'mattermost_oauth_vault_key: mattermost_client_secret' '$r/defaults/main.yml'"
 check "email on when a host is set" "grep -qx 'MM_EMAILSETTINGS_SMTPSERVER=smtp.example.test' '$tmp/on.env' && grep -qx 'MM_EMAILSETTINGS_SMTPPASSWORD=fakesmtppw0123456789' '$tmp/on.env'"
-check "sign-in on from the domain and Vault keys" "grep -qx 'MM_GITLABSETTINGS_AUTHENDPOINT=https://auth.example.test/application/o/authorize/' '$tmp/on.env' && grep -qx 'MM_GITLABSETTINGS_ID=fakeclientid' '$tmp/on.env'"
-check "no secret in the compose file when on" "! grep -qE 'fakesmtppw|fakeclient|$fake_db' '$tmp/on-compose.yaml'"
+check "sign-in off path renders no GitLab settings" "! grep -q 'MM_GITLABSETTINGS_' '$tmp/off.env'"
+check "no secret in the compose file when email on" "! grep -qE 'fakesmtppw|$fake_oauth|$fake_db' '$tmp/on-compose.yaml'"
 
 # secrets
 check "password generated straight into Vault" "grep -q 'openssl rand -hex 24 | tr -d' '$t' && grep -q 'db_password=-' '$t'"
 check "every task that holds a secret is no_log" "[ \$(grep -c 'no_log: true' '$t') -ge 4 ]"
+# The sign-in secret is read from the authentik role's Vault path, the pve_sso consumer split.
+check "the sign-in secret is read from the identity Vault with no_log" "grep -q 'Read the sign-in client secret from Vault' '$t' && grep -A9 'Read the sign-in client secret from Vault' '$t' | grep -q 'mattermost_oauth_vault_path' && grep -A10 'Read the sign-in client secret from Vault' '$t' | grep -q 'no_log: true'"
+check "the sign-in secret read is asserted present, pointing to the identity VM" "grep -q 'run make vm HOST=identity first' '$t'"
 check "the env and password files are root-only" "[ \$(grep -c 'mode: \"0600\"' '$t') = 2 ]"
 check "data directories belong to the image's user" "grep -q 'owner: \"{{ mattermost_uid }}\"' '$t' && grep -qx 'mattermost_uid: 2000' '$r/defaults/main.yml'"
 
