@@ -51,6 +51,11 @@ ceph_single_vaultwarden_vault_path: homelab/apps/vaultwarden-backup
 ceph_single_authentik_user: authentik-backup
 ceph_single_authentik_bucket: authentik-backups
 ceph_single_authentik_vault_path: homelab/identity/authentik-backup
+# The same for the Mattermost backups on the mattermost VM (tasks/mattermost.yml, read by the
+# mattermost role).
+ceph_single_mattermost_user: mattermost-backup
+ceph_single_mattermost_bucket: mattermost-backups
+ceph_single_mattermost_vault_path: homelab/apps/mattermost-backup
 # Repo scripts run on the controller (vault-kv-digests.sh).
 ceph_single_repo_scripts: "{{ playbook_dir }}/../../scripts"
 

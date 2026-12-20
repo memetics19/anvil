@@ -58,6 +58,9 @@ site:
     # IPTV playlists, guides and stream proxy (terraform/vm_dispatcharr.tf), one lab NIC.
     # Optional.
     dispatcharr: {node: pve2, vmid: 9013, ip: 192.0.2.133, mac: "02:00:00:00:00:13"}
+    # Team chat with PostgreSQL (terraform/vm_mattermost.tf), one lab NIC. Optional.
+    # cores/memory_mb/disk_gb default to 2/4096/60.
+    mattermost: {node: pve2, vmid: 9014, ip: 192.0.2.134, mac: "02:00:00:00:00:14"}
     # In the secrets enclave: ip is its enclave address, enclave_mac its enclave NIC. While it
     # keeps its first NIC on the lab network: lab_ip and mac (that NIC); lab_nic_retired: true
     # takes it out (docs/services.md, Vault on the enclave).
