@@ -18,20 +18,20 @@ This is the design and the runbook. It is built by role `mattermost`.
 
 ## Access
 
-- Public at `chat.<domain>` through the Cloudflare tunnel into the gateway (role
+- Public at `team.<domain>` through the Cloudflare tunnel into the gateway (role
   caddy), which proxies to the Mattermost VM on 8065. Caddy passes the WebSocket
   upgrade Mattermost needs for live messages.
 - The gateway is private and serves only `<name>.<gateway-domain>` with its
   wildcard certificate. So the tunnel ingress rewrites the Host header to
-  `chat.<gateway-domain>` before the request reaches Caddy. This is the same way
+  `team.<gateway-domain>` before the request reaches Caddy. This is the same way
   `pass` (Vaultwarden) is public. See [Live apply](#live-apply).
 - Because the host is rewritten to the internal name, Anubis cannot front the
   route. Its clearance cookie would be set for the internal name and the public
-  browser at `chat.<domain>` would never send it back. So `chat` is Anubis-exempt,
+  browser at `team.<domain>` would never send it back. So `team` is Anubis-exempt,
   the `pass` precedent. It is also out of single sign-on and keeps its own login.
 - The app port binds the VM's lab address, so only the gateway reaches it, as
   role vaultwarden does. Nothing on the lab talks to it directly.
-- Also resolvable inside the lab at `chat.<gateway-domain>`.
+- Also resolvable inside the lab at `team.<gateway-domain>`.
 
 ## Sign in (Authentik)
 
@@ -53,7 +53,7 @@ This is the design and the runbook. It is built by role `mattermost`.
   lab admin. Add an admin to it only if they also want chat.
 - Mattermost is public, so a user's browser is off the VPN. Its OAuth endpoints
   and the registered redirect use the public names `auth.<domain>` and
-  `chat.<domain>`, not the internal gateway name. Authentik is therefore exposed
+  `team.<domain>`, not the internal gateway name. Authentik is therefore exposed
   publicly too, at `auth.<domain>` through the same tunnel. Authentik's session
   cookie is scoped to `<domain>`, so one login holds at both the internal gateway
   name and the public name. The internal apps keep the gateway name.
@@ -95,9 +95,9 @@ shared buffer. Nothing in the architecture changes.
 - `ansible/roles/mattermost`: defaults, tasks (Vault read, folders, the backup
   job, `compose_project`), templates (`docker-compose.yaml.j2`, the Mattermost
   env, the backup script).
-- Role caddy: a `chat` route, out of single sign-on and Anubis-exempt, and the
+- Role caddy: a `team` route, out of single sign-on and Anubis-exempt, and the
   `auth` route kept public too.
-- Cloudflare tunnel (dashboard, not code): `chat.<domain>` and `auth.<domain>`
+- Cloudflare tunnel (dashboard, not code): `team.<domain>` and `auth.<domain>`
   added to the tunnel ingress, pointing at the gateway. See [Live apply](#live-apply).
 - Authentik `anvil-sso` blueprint: the Mattermost OAuth2 provider, application
   and the numeric-id property mapping.
@@ -113,7 +113,7 @@ make tf-plan && make tf-apply        # the VM
 make ceph ARGS="--tags rgw"          # the backup S3 user, bucket and keys in Vault
 make vm HOST=identity                # Authentik: the OAuth client and its secret, read next
 make vm HOST=mattermost              # the role, once the VM is up and the secret exists
-make vm HOST=apps                    # the gateway route for chat.<domain>
+make vm HOST=apps                    # the gateway route for team.<domain>
 ```
 
 Order matters. The mattermost role reads the sign-in client secret that the
@@ -130,18 +130,18 @@ not in this repo. The `cloudflared` role only runs a token-based connector. Afte
 the roles run, add two public hostnames to the tunnel by hand, both pointing at
 the gateway (the `apps` VM, the Caddy origin on 443):
 
-- `chat.<domain>` so people reach Mattermost.
+- `team.<domain>` so people reach Mattermost.
 - `auth.<domain>` so a public Mattermost user can sign in through Authentik.
 
 For each hostname set the origin to the gateway and set the HTTP Host header to
-the internal gateway name, `chat.<gateway-domain>` and `auth.<gateway-domain>`.
+the internal gateway name, `team.<gateway-domain>` and `auth.<gateway-domain>`.
 Caddy serves only `<name>.<gateway-domain>` and holds the wildcard certificate for
 it, so the origin request must carry that name. This host rewrite is the reason
 both routes are Anubis-exempt. An Anubis clearance cookie set for the internal
 name never returns from the public name. That is the cookie-domain mismatch, the
 `pass` precedent.
 
-The operator also adds the `chat` and `auth` entries to Vault `kv/homelab/site`
+The operator also adds the `team` and `auth` entries to Vault `kv/homelab/site`
 under `site.services`. The repo ships them in `site/site.example.yml`. The `auth`
 entry is already there.
 

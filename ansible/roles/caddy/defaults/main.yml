@@ -102,7 +102,7 @@ caddy_sso_route: auth
 #   jellyfin      its apps and cast clients cannot pass single sign-on; it has its own login
 #   chat          Mattermost is public and signs users in through Authentik itself, so it is
 #                 not put behind the gateway's forward-auth single sign-on
-caddy_sso_exempt: [auth, pass, vault, pulse, ntfy, gotify, tv, jellyfin, chat]
+caddy_sso_exempt: [auth, pass, vault, pulse, ntfy, gotify, tv, jellyfin, team]
 
 # Paths that skip single sign-on, by route name (an entry's own sso_open_paths wins).
 #   dispatcharr   what IPTV players fetch: playlists and guides (output, the XC API),
@@ -142,7 +142,7 @@ caddy_anubis_enabled: true
 # gateway name: an Anubis clearance cookie set for that name never returns from the public name
 # (cookie-domain mismatch, the pass precedent), and the mobile and desktop apps cannot solve a
 # challenge either.
-caddy_anubis_exempt: [auth, vault, tv, dispatcharr, pass, jellyfin, chat]
+caddy_anubis_exempt: [auth, vault, tv, dispatcharr, pass, jellyfin, team]
 caddy_anubis_image: ghcr.io/techarohq/anubis:v1.29.0@sha256:cb7de96564da9b3f9de363af9f931ac7cb4cbc02243befc58387e31745b96e27
 caddy_anubis_upstream: http://anubis:8923
 caddy_anubis_backend_port: 8090

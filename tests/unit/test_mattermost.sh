@@ -76,7 +76,7 @@ check "no secret in the compose file" "! grep -qE '$fake_db|fakesmtppw|$fake_oau
 check "PostgreSQL is the datasource" "grep -qx 'MM_SQLSETTINGS_DRIVERNAME=postgres' '$e' && grep -qx 'MM_SQLSETTINGS_DATASOURCE=postgres://mattermost:$fake_db@postgres:5432/mattermost?sslmode=disable&connect_timeout=10' '$e'"
 check "the open server is off" "grep -qx 'MM_TEAMSETTINGS_ENABLEOPENSERVER=false' '$e'"
 check "local mode is off" "grep -qx 'MM_SERVICESETTINGS_ENABLELOCALMODE=false' '$e'"
-check "site URL from the public domain (site.domain, not the gateway domain)" "grep -qx 'MM_SERVICESETTINGS_SITEURL=https://chat.example.test' '$e' && ! grep -q 'chat.internal.example.test' '$e'"
+check "site URL from the public domain (site.domain, not the gateway domain)" "grep -qx 'MM_SERVICESETTINGS_SITEURL=https://team.example.test' '$e' && ! grep -q 'team.internal.example.test' '$e'"
 check "email off by default" "! grep -q 'MM_EMAILSETTINGS_' '$e'"
 check "sign-in through Authentik on by default" "grep -qx 'MM_GITLABSETTINGS_ENABLE=true' '$e'"
 check "sign-in uses the fixed client id, not a Vault-stored id" "grep -qx 'MM_GITLABSETTINGS_ID=mattermost' '$e'"

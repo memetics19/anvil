@@ -11,7 +11,7 @@ mattermost_port: 8065
 # Published on the VM's lab address only. The gateway, Pulse and the admin sources reach it
 # (port_guard, inventory host_vars/mattermost.yml). Never on every address.
 mattermost_bind_ip: "{{ site.hosts[inventory_hostname].ip }}"
-mattermost_site_url: "https://chat.{{ site.domain }}"
+mattermost_site_url: "https://team.{{ site.domain }}"
 mattermost_db_name: mattermost
 mattermost_db_user: mattermost
 # Hard caps, swap included. The VM has 4 GB (terraform/vm_mattermost.tf).

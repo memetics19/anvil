@@ -76,7 +76,7 @@ assert p[\"grant_types\"]==[\"authorization_code\",\"refresh_token\"]
 assert p[\"sub_mode\"]==\"user_username\" and p[\"include_claims_in_id_token\"] is True'"
 check "blueprint: Mattermost redirects only to its exact GitLab callback at the public domain (site.domain, not the gateway domain)" \
   "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-mattermost\"][0][\"attrs\"]
-assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://chat.example.com/signup/gitlab/complete\"}], p[\"redirect_uris\"]'"
+assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://team.example.com/signup/gitlab/complete\"}], p[\"redirect_uris\"]'"
 check "blueprint: the Mattermost provider maps openid, email and the custom numeric-id scope" \
   "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-mattermost\"][0][\"attrs\"]
 pm=p[\"property_mappings\"]; assert [\"!KeyOf\",\"mattermost-scope\"] in pm
@@ -89,7 +89,7 @@ x=a[\"expression\"]; assert \"request.user.pk\" in x and \"\\\"id\\\"\" in x and
 check "blueprint: the Mattermost app is slugged by the client id, uses its provider and launches at the public domain" \
   "bpy 'a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"mattermost\"][0]
 assert a[\"attrs\"][\"name\"]==\"Mattermost\" and a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"mattermost-provider\"]
-assert a[\"attrs\"][\"meta_launch_url\"]==\"https://chat.example.com\"'"
+assert a[\"attrs\"][\"meta_launch_url\"]==\"https://team.example.com\"'"
 check "blueprint: the Mattermost app is bound to its own group, not the admin group" \
   "bpy 'b=[x for x in by(\"authentik_policies.policybinding\") if x[\"identifiers\"][\"target\"]==[\"!KeyOf\",\"mattermost-app\"]]
 assert len(b)==1 and b[0][\"identifiers\"][\"group\"]==[\"!KeyOf\",\"mattermost-users-group\"]'"
@@ -119,7 +119,7 @@ check "defaults: the role generates mattermost_client_secret into Vault" \
   "python3 -c 'import yaml; d=yaml.safe_load(open(\"$r/defaults/main.yml\")); assert \"mattermost_client_secret\" in d[\"authentik_secret_keys\"]'"
 check "defaults: the Mattermost client id is the fixed string, on by default" \
   "python3 -c 'import yaml; d=yaml.safe_load(open(\"$r/defaults/main.yml\"))
-assert d[\"authentik_mattermost_client_id\"]==\"mattermost\" and d[\"authentik_mattermost_name\"]==\"chat\"'"
+assert d[\"authentik_mattermost_client_id\"]==\"mattermost\" and d[\"authentik_mattermost_name\"]==\"team\"'"
 
 # The consumer role (mattermost) reads the same id and Vault location the authentik role owns.
 check "mattermost: the consumer reads the authentik role's client id and Vault key" \

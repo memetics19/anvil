@@ -95,7 +95,7 @@ authentik_grafana_name: >-
 # by default, so Mattermost can offer sign-in through Authentik as soon as both VMs are built.
 # The redirect and the tile are built as chat.<gateway domain>. An empty name drops the client.
 authentik_mattermost_client_id: mattermost
-authentik_mattermost_name: chat
+authentik_mattermost_name: team
 # Chat has its own group, not the admin group that gates the other apps. A chat account is not
 # a lab admin. Add the 10 to 100 chat people to this group, add the admins who also want chat.
 authentik_mattermost_group: mattermost-users

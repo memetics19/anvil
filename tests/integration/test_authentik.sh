@@ -184,7 +184,7 @@ a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]
 check "blueprint: Mattermost logs in by its GitLab OAuth, with a numeric id from a custom scope" \
   "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-mattermost\"][0][\"attrs\"]
 assert p[\"client_id\"]==\"mattermost\" and p[\"client_type\"]==\"confidential\"
-assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://chat.example.test/signup/gitlab/complete\"}], p[\"redirect_uris\"]
+assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://team.example.test/signup/gitlab/complete\"}], p[\"redirect_uris\"]
 assert [\"!KeyOf\",\"mattermost-scope\"] in p[\"property_mappings\"]
 m=by(\"authentik_providers_oauth2.scopemapping\")[0][\"attrs\"]; assert m[\"scope_name\"]==\"mattermost\" and \"request.user.pk\" in m[\"expression\"]
 a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"mattermost\"][0]; assert a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"mattermost-provider\"]'"
