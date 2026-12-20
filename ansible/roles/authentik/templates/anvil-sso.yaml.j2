@@ -194,6 +194,13 @@ entries:
   # Mattermost is the one public app here, so its redirect and launch use the public name
   # chat.<site.domain> (a public user's browser is off the VPN). The internal apps above keep
   # the gateway domain.
+  # Chat's own group gates this app, not the admin group the other apps use, so a chat account
+  # is not a lab admin.
+  - model: authentik_core.group
+    id: mattermost-users-group
+    identifiers:
+      name: {{ authentik_mattermost_group | to_json }}
+
   - model: authentik_providers_oauth2.scopemapping
     id: mattermost-scope
     identifiers:
@@ -242,7 +249,7 @@ entries:
   - model: authentik_policies.policybinding
     identifiers:
       target: !KeyOf mattermost-app
-      group: !KeyOf sso-group
+      group: !KeyOf mattermost-users-group
     attrs:
       order: 0
 {% endif %}

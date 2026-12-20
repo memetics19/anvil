@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Authentik single sign-on blueprint (role authentik): the Mattermost client. The blueprint and
 # the env file render with a documentation-range site and fake secrets, Mattermost has its own
-# OAuth2 provider and app bound to the single sign-on group, the custom scope returns a numeric
+# OAuth2 provider and app bound to its own mattermost-users group, the custom scope returns a numeric
 # id, and the client secret reaches the container from the environment, never as a literal.
 # The full blueprint, the compose file and the backup job are covered by the integration test.
 # Needs ansible and python3. No lab.
@@ -90,9 +90,9 @@ check "blueprint: the Mattermost app is slugged by the client id, uses its provi
   "bpy 'a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"mattermost\"][0]
 assert a[\"attrs\"][\"name\"]==\"Mattermost\" and a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"mattermost-provider\"]
 assert a[\"attrs\"][\"meta_launch_url\"]==\"https://chat.example.com\"'"
-check "blueprint: the Mattermost app is bound to the single sign-on group only" \
+check "blueprint: the Mattermost app is bound to its own group, not the admin group" \
   "bpy 'b=[x for x in by(\"authentik_policies.policybinding\") if x[\"identifiers\"][\"target\"]==[\"!KeyOf\",\"mattermost-app\"]]
-assert len(b)==1 and b[0][\"identifiers\"][\"group\"]==[\"!KeyOf\",\"sso-group\"]'"
+assert len(b)==1 and b[0][\"identifiers\"][\"group\"]==[\"!KeyOf\",\"mattermost-users-group\"]'"
 check "blueprint: no secret value in it, the Mattermost secret comes from the environment" \
   "! grep -qE '$secrets' '$sso' && grep -q 'client_secret: !Env \[ANVIL_MATTERMOST_CLIENT_SECRET, \"\"\]' '$sso'"
 

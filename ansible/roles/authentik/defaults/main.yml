@@ -96,6 +96,9 @@ authentik_grafana_name: >-
 # The redirect and the tile are built as chat.<gateway domain>. An empty name drops the client.
 authentik_mattermost_client_id: mattermost
 authentik_mattermost_name: chat
+# Chat has its own group, not the admin group that gates the other apps. A chat account is not
+# a lab admin. Add the 10 to 100 chat people to this group, add the admins who also want chat.
+authentik_mattermost_group: mattermost-users
 
 # The Ceph dashboard (SAML 2.0, app slug ceph): its gateway name in site.services. The
 # dashboard side is role pve_sso. Not in site.services: no Ceph app.
@@ -112,7 +115,7 @@ authentik_ceph_url: "https://{{ authentik_ceph_name }}.{{ gateway_domain }}"
 # for members of the SSO group, with the title, group, icon and description of Homepage's
 # catalog (role homepage, homepage_catalog). Not Authentik itself, and not the Proxmox name
 # the Proxmox app already opens. A disabled entry's tile is removed.
-authentik_tiles_skip: ["{{ authentik_auth_name }}", "{{ authentik_ceph_name }}"]
+authentik_tiles_skip: ["{{ authentik_auth_name }}", "{{ authentik_ceph_name }}", "{{ authentik_mattermost_name }}"]
 authentik_tiles_catalog: >-
   {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../roles/homepage/defaults/main.yml')
       | from_yaml).homepage_catalog | combine(authentik_tiles_extra) }}

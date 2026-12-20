@@ -48,6 +48,9 @@ This is the design and the runbook. It is built by role `mattermost`.
   checked end to end during the build.
 - One native email and password admin is kept as a break-glass login. Open
   signup stays off: accounts come from Authentik only.
+- Chat has its own Authentik group, `mattermost-users`, not the admin group the
+  other apps share. Add the chat people to that group. A chat account is not a
+  lab admin. Add an admin to it only if they also want chat.
 - Mattermost is public, so a user's browser is off the VPN. Its OAuth endpoints
   and the registered redirect use the public names `auth.<domain>` and
   `chat.<domain>`, not the internal gateway name. Authentik is therefore exposed
