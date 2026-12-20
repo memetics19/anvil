@@ -191,6 +191,9 @@ entries:
   # through its GitLab setting pointed here. A GitLab login reads a numeric id, a user name and
   # an email. Authentik's own userinfo returns a text sub for id, which Mattermost will not
   # take, so the scope below returns the user's numeric primary key as id.
+  # Mattermost is the one public app here, so its redirect and launch use the public name
+  # chat.<site.domain> (a public user's browser is off the VPN). The internal apps above keep
+  # the gateway domain.
   - model: authentik_providers_oauth2.scopemapping
     id: mattermost-scope
     identifiers:
@@ -221,7 +224,7 @@ entries:
       include_claims_in_id_token: true
       redirect_uris:
         - matching_mode: strict
-          url: {{ ('https://' ~ authentik_mattermost_name ~ '.' ~ gateway_domain ~ '/signup/gitlab/complete') | to_json }}
+          url: {{ ('https://' ~ authentik_mattermost_name ~ '.' ~ site.domain ~ '/signup/gitlab/complete') | to_json }}
       property_mappings:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
@@ -234,7 +237,7 @@ entries:
     attrs:
       name: Mattermost
       provider: !KeyOf mattermost-provider
-      meta_launch_url: {{ ('https://' ~ authentik_mattermost_name ~ '.' ~ gateway_domain) | to_json }}
+      meta_launch_url: {{ ('https://' ~ authentik_mattermost_name ~ '.' ~ site.domain) | to_json }}
 
   - model: authentik_policies.policybinding
     identifiers:

@@ -36,6 +36,9 @@ cat >"$tmp/play.yml" <<PLAY
     inventory_hostname: identity
     gateway_domain: lab.example.com
     site:
+      # The public domain, distinct from the internal gateway domain above. The public
+      # Mattermost app uses it; the internal apps keep the gateway domain.
+      domain: example.test
       email: admin@example.com
       services:
         - {name: pve, host: pve.ip, port: 8006, scheme: https}
@@ -101,6 +104,8 @@ check "compose: the worker has no Docker socket and does not run as root" \
   "py 'w=s[\"worker\"]; assert \"user\" not in w and not any(\"docker.sock\" in v for v in w[\"volumes\"])'"
 check "compose: forwarded headers trusted from the gateway's lab address only" \
   "py 'assert all(s[n][\"environment\"][\"AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS\"]==\"192.0.2.121/32\" for n in (\"server\",\"worker\"))'"
+check "compose: the session cookie is scoped to site.domain so the public auth host works" \
+  "py 'assert all(s[n][\"environment\"][\"AUTHENTIK_COOKIE_DOMAIN\"]==\"example.test\" for n in (\"server\",\"worker\"))'"
 check "compose: each container reads only its own env file" \
   "py 'assert s[\"server\"][\"env_file\"]==s[\"worker\"][\"env_file\"]==\"authentik.env\" and s[\"db\"][\"env_file\"]==\"db.env\"'"
 check "authentik.env: the four secrets and the bootstrap email, no Postgres password variable" \
@@ -177,7 +182,7 @@ a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]
 check "blueprint: Mattermost logs in by its GitLab OAuth, with a numeric id from a custom scope" \
   "bpy 'p=[x for x in by(\"authentik_providers_oauth2.oauth2provider\") if x[\"identifiers\"][\"name\"]==\"anvil-mattermost\"][0][\"attrs\"]
 assert p[\"client_id\"]==\"mattermost\" and p[\"client_type\"]==\"confidential\"
-assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://chat.lab.example.com/signup/gitlab/complete\"}], p[\"redirect_uris\"]
+assert p[\"redirect_uris\"]==[{\"matching_mode\":\"strict\",\"url\":\"https://chat.example.test/signup/gitlab/complete\"}], p[\"redirect_uris\"]
 assert [\"!KeyOf\",\"mattermost-scope\"] in p[\"property_mappings\"]
 m=by(\"authentik_providers_oauth2.scopemapping\")[0][\"attrs\"]; assert m[\"scope_name\"]==\"mattermost\" and \"request.user.pk\" in m[\"expression\"]
 a=[x for x in by(\"authentik_core.application\") if x[\"identifiers\"][\"slug\"]==\"mattermost\"][0]; assert a[\"attrs\"][\"provider\"]==[\"!KeyOf\",\"mattermost-provider\"]'"

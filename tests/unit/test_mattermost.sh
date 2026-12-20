@@ -35,6 +35,9 @@ render() { # render <name> <extra vars json>
   vars:
     site:
       domain: example.test
+      # A gateway subdomain, so the internal gateway domain (internal.example.test) differs
+      # from the public site.domain (example.test). Public OAuth must use the public one.
+      gateway: {subdomain: internal}
       pve: {ip: 192.0.2.10}
       hosts:
         mattermost: {ip: 192.0.2.140}
@@ -73,11 +76,11 @@ check "no secret in the compose file" "! grep -qE '$fake_db|fakesmtppw|$fake_oau
 check "PostgreSQL is the datasource" "grep -qx 'MM_SQLSETTINGS_DRIVERNAME=postgres' '$e' && grep -qx 'MM_SQLSETTINGS_DATASOURCE=postgres://mattermost:$fake_db@postgres:5432/mattermost?sslmode=disable&connect_timeout=10' '$e'"
 check "the open server is off" "grep -qx 'MM_TEAMSETTINGS_ENABLEOPENSERVER=false' '$e'"
 check "local mode is off" "grep -qx 'MM_SERVICESETTINGS_ENABLELOCALMODE=false' '$e'"
-check "site URL from the domain" "grep -qx 'MM_SERVICESETTINGS_SITEURL=https://chat.example.test' '$e'"
+check "site URL from the public domain (site.domain, not the gateway domain)" "grep -qx 'MM_SERVICESETTINGS_SITEURL=https://chat.example.test' '$e' && ! grep -q 'chat.internal.example.test' '$e'"
 check "email off by default" "! grep -q 'MM_EMAILSETTINGS_' '$e'"
 check "sign-in through Authentik on by default" "grep -qx 'MM_GITLABSETTINGS_ENABLE=true' '$e'"
 check "sign-in uses the fixed client id, not a Vault-stored id" "grep -qx 'MM_GITLABSETTINGS_ID=mattermost' '$e'"
-check "the three endpoints point at the auth host (gateway domain)" "grep -qx 'MM_GITLABSETTINGS_AUTHENDPOINT=https://auth.example.test/application/o/authorize/' '$e' && grep -qx 'MM_GITLABSETTINGS_TOKENENDPOINT=https://auth.example.test/application/o/token/' '$e' && grep -qx 'MM_GITLABSETTINGS_USERAPIENDPOINT=https://auth.example.test/application/o/userinfo/' '$e'"
+check "the three endpoints point at the public auth host (site.domain, not the gateway domain)" "grep -qx 'MM_GITLABSETTINGS_AUTHENDPOINT=https://auth.example.test/application/o/authorize/' '$e' && grep -qx 'MM_GITLABSETTINGS_TOKENENDPOINT=https://auth.example.test/application/o/token/' '$e' && grep -qx 'MM_GITLABSETTINGS_USERAPIENDPOINT=https://auth.example.test/application/o/userinfo/' '$e' && ! grep -q 'auth.internal.example.test' '$e'"
 check "the client secret comes from the Vault read, verbatim" "grep -qx 'MM_GITLABSETTINGS_SECRET=$fake_oauth' '$e'"
 check "the scope requests the custom numeric-id scope" "grep -qx 'MM_GITLABSETTINGS_SCOPE=openid email mattermost' '$e'"
 check "the env reads the secret from the Vault fact, no secret inline" "grep -q 'MM_GITLABSETTINGS_SECRET={{ mattermost_oauth_secret }}' '$r/templates/mattermost.env.j2'"

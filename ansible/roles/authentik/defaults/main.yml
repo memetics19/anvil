@@ -1,6 +1,8 @@
 # Authentik (single sign-on) on the identity VM: its own compose project "authentik" in
-# /opt/authentik, with the server, the worker and Postgres. Reached only through the
-# gateway, at auth.<gateway domain> on the LAN and the VPN. Nothing public.
+# /opt/authentik, with the server, the worker and Postgres. Reached through the gateway at
+# auth.<gateway domain> on the LAN and the VPN, and also at the public name auth.<site.domain>
+# through the Cloudflare tunnel (the same way pass is public), so public Mattermost users off
+# the VPN can sign in.
 # Authentik needs no Redis since 2025.10: its cache, task queue and websockets use Postgres.
 authentik_dir: /opt/authentik
 # Pinned by tag and digest (2026-10-29): the current stable release, and the Postgres major
@@ -52,9 +54,21 @@ authentik_sso_group: lab-admins
 # without one sets it up at the next login. skip: Authentik's default, no second factor
 # needed. deny: a user without one cannot log in.
 authentik_mfa_not_configured_action: configure
-# Authentik's own gateway name (site.services) and the address browsers use.
+# Authentik's own gateway name (site.services) and the internal address LAN and VPN browsers
+# use. The forward-auth proxy provider and the embedded outpost stay on this internal name:
+# the gateway itself is private, so internal single sign-on is internal only.
 authentik_auth_name: auth
 authentik_external_url: "https://{{ authentik_auth_name }}.{{ gateway_domain }}"
+# The public name, reached through the Cloudflare tunnel the same way pass (Vaultwarden) is
+# public, so a public Mattermost user (off the VPN) can sign in. The auth route stays sso- and
+# Anubis-exempt in the caddy role: Authentik runs its own login, and a tunnel-rewritten host
+# cannot carry an Anubis clearance cookie back to the public name (the pass precedent).
+authentik_public_url: "https://{{ authentik_auth_name }}.{{ site.domain }}"
+# Authentik's session cookie is scoped to site.domain so one login holds at both the internal
+# gateway name (auth.<gateway_domain>) and the public name (auth.<site.domain>), keeping the
+# service dual-homed. site.domain is a suffix of both names. Not a secret, so it is set in the
+# compose environment next to the other runtime settings.
+authentik_cookie_domain: "{{ site.domain }}"
 # The Proxmox client: its id, and the gateway names of the Proxmox web UIs (the enabled
 # site.services entries on port 8006), the only redirects it accepts. None: no client.
 authentik_proxmox_client_id: proxmox

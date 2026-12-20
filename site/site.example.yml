@@ -194,8 +194,12 @@ site:
     - {name: home, container: homepage, port: 3000, scheme: http}
     - {name: wiki, host: hosts.frigate.ip, port: 3000, scheme: http, websocket: true}
     - {name: pass, host: hosts.vaultwarden.ip, port: 8080, scheme: http, websocket: true}
-    # Authentik (role authentik on the identity VM). Its admin pages use a WebSocket.
+    # Authentik (role authentik on the identity VM). Its admin pages use a WebSocket. Also
+    # public at auth.<domain> through the tunnel so public Mattermost users can sign in.
     - {name: auth, host: hosts.identity.ip, port: 9000, scheme: http, websocket: true}
+    # Mattermost (role mattermost). Public through the tunnel with its own login (sign-in
+    # through Authentik), so out of single sign-on. It needs a WebSocket for live messages.
+    - {name: chat, host: hosts.mattermost.ip, port: 8065, scheme: http, websocket: true, sso: false}
     - {name: switch, host: network.switch_ip, port: 80, scheme: http, rewrite_location: true}
 
   homepage:
